@@ -18,7 +18,7 @@ export interface DataSlice {
   Quarter: 'Q1' | 'Q2' | 'Q3' | 'Q4';
   Month: string;
   Country: string;
-  BuyerType: 'Repeat' | 'One-Time';
+  BuyerType: 'Repeat' | 'One-Time' | 'Guest';
   revenue: number;
   orders: number;
   customers: number;

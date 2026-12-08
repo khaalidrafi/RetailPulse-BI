@@ -33,7 +33,7 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    fetch('/assets/aistudio/dashboard_data_b5ef7278.json', { credentials: 'same-origin' })
+    fetch('/api/analytics', { credentials: 'same-origin' })
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json() as Promise<DashboardData>;

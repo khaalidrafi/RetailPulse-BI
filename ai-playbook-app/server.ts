@@ -6,7 +6,7 @@ import { createServer as createViteServer } from 'vite';
 import { GoogleGenAI, Type } from '@google/genai';
 import { initializeApp, getApps, getApp } from 'firebase-admin/app';
 import { getAuth, type DecodedIdToken } from 'firebase-admin/auth';
-import type { DashboardData } from './src/types/dashboard.ts';
+import type { DashboardData, DataSlice, DayHourSlice } from './src/types/dashboard.ts';
 
 interface FirebaseAppletConfig {
   projectId: string;
@@ -18,6 +18,18 @@ type FocusFilter = 'balanced' | 'inventory' | 'retention' | 'international';
 
 interface AuthenticatedRequest extends Request {
   user?: DecodedIdToken;
+}
+
+interface RetailRow {
+  InvoiceNo: string;
+  StockCode: string;
+  Description: string;
+  Quantity: number;
+  InvoiceDate: Date;
+  UnitPrice: number;
+  CustomerID: string;
+  Country: string;
+  TotalPrice: number;
 }
 
 const VALID_QUARTERS = new Set<QuarterFilter>(['All', 'Q1', 'Q2', 'Q3', 'Q4']);
@@ -35,8 +47,322 @@ if (!firebaseConfig.projectId || firebaseConfig.projectId === 'remixed-project-i
 const adminApp = getApps().length ? getApp() : initializeApp({ projectId: firebaseConfig.projectId });
 const adminAuth = getAuth(adminApp);
 
-const datasetPath = path.resolve(process.cwd(), 'public/assets/aistudio/dashboard_data_b5ef7278.json');
-const dashboardData = JSON.parse(fs.readFileSync(datasetPath, 'utf8')) as DashboardData;
+// ---------------------------------------------------------------------------
+// Deterministic analytics engine — data/cleaned_retail_data.csv is the single
+// source of truth. Every KPI served to the dashboard and to the Gemini
+// recommendation prompt is aggregated here, at server startup, directly from
+// the cleaned CSV (no intermediate dashboard JSON artifact exists).
+// ---------------------------------------------------------------------------
+
+function resolveRetailCsvPath(): string {
+  const fromEnv = process.env.RETAIL_CSV_PATH?.trim();
+  if (fromEnv) return path.resolve(fromEnv);
+  // App lives in ai-playbook-app/, the Python project data lives one level up.
+  return path.resolve(process.cwd(), '..', 'data', 'cleaned_retail_data.csv');
+}
+
+/** Minimal RFC-4180 CSV parser (handles quoted fields with commas/quotes). */
+function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = '';
+  let inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      row.push(field);
+      field = '';
+    } else if (ch === '\n') {
+      row.push(field);
+      field = '';
+      if (row.length > 1 || row[0] !== '') rows.push(row);
+      row = [];
+    } else if (ch !== '\r') {
+      field += ch;
+    }
+  }
+  if (field !== '' || row.length > 0) {
+    row.push(field);
+    if (row.length > 1 || row[0] !== '') rows.push(row);
+  }
+  return rows;
+}
+
+function loadRetailRows(csvPath: string): RetailRow[] {
+  const raw = fs.readFileSync(csvPath, 'latin1');
+  const rows = parseCsv(raw);
+  const header = rows[0];
+  const col = (name: string) => header.indexOf(name);
+  const cInvoice = col('InvoiceNo');
+  const cStock = col('StockCode');
+  const cDesc = col('Description');
+  const cQty = col('Quantity');
+  const cDate = col('InvoiceDate');
+  const cPrice = col('UnitPrice');
+  const cCustomer = col('CustomerID');
+  const cCountry = col('Country');
+  const out: RetailRow[] = [];
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    const quantity = Number(r[cQty]);
+    const unitPrice = Number(r[cPrice]);
+    out.push({
+      InvoiceNo: r[cInvoice].trim(),
+      StockCode: r[cStock].trim(),
+      Description: r[cDesc],
+      Quantity: quantity,
+      InvoiceDate: new Date(r[cDate].replace(' ', 'T')),
+      UnitPrice: unitPrice,
+      CustomerID: r[cCustomer].trim(),
+      Country: r[cCountry],
+      TotalPrice: quantity * unitPrice,
+    });
+  }
+  return out;
+}
+
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+const DOW_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+function buildDashboardData(rows: RetailRow[]): DashboardData {
+  // ---- buyer classification (identified repeat vs one-time; Guest separate) ----
+  const ordersPerCustomer = new Map<string, Set<string>>();
+  for (const r of rows) {
+    if (r.CustomerID === 'Guest') continue;
+    let set = ordersPerCustomer.get(r.CustomerID);
+    if (!set) {
+      set = new Set<string>();
+      ordersPerCustomer.set(r.CustomerID, set);
+    }
+    set.add(r.InvoiceNo);
+  }
+  const repeatIds = new Set<string>();
+  for (const [cid, set] of ordersPerCustomer) {
+    if (set.size > 1) repeatIds.add(cid);
+  }
+  const buyerType = (cid: string): DataSlice['BuyerType'] =>
+    cid === 'Guest' ? 'Guest' : repeatIds.has(cid) ? 'Repeat' : 'One-Time';
+
+  // ---- canonical (modal) description per StockCode ----
+  const descCounts = new Map<string, Map<string, number>>();
+  for (const r of rows) {
+    let counts = descCounts.get(r.StockCode);
+    if (!counts) {
+      counts = new Map<string, number>();
+      descCounts.set(r.StockCode, counts);
+    }
+    counts.set(r.Description, (counts.get(r.Description) ?? 0) + 1);
+  }
+  const canonicalDesc = new Map<string, string>();
+  for (const [code, counts] of descCounts) {
+    let best = '';
+    let bestN = -1;
+    for (const [desc, n] of counts) {
+      if (n > bestN || (n === bestN && desc < best)) {
+        best = desc;
+        bestN = n;
+      }
+    }
+    canonicalDesc.set(code, best);
+  }
+
+  // ---- one-pass aggregation ----
+  const allInvoices = new Set<string>();
+  const sliceRev = new Map<string, number>();
+  const sliceUnits = new Map<string, number>();
+  const sliceOrders = new Map<string, Set<string>>();
+  const sliceCustomers = new Map<string, Set<string>>();
+  const dayHourRev = new Map<string, number>();
+  const dayHourOrders = new Map<string, Set<string>>();
+  const skuRev = new Map<string, number>();
+  const skuUnits = new Map<string, number>();
+  const skuOrders = new Map<string, Set<string>>();
+  const vipSpend = new Map<string, number>();
+  const vipUnits = new Map<string, number>();
+  const vipOrders = new Map<string, Set<string>>();
+  const vipCountries = new Map<string, Map<string, number>>();
+
+  let netSales = 0;
+  let unitsTotal = 0;
+  let repeatRevenue = 0;
+  let onetimeRevenue = 0;
+
+  for (const r of rows) {
+    const d = r.InvoiceDate;
+    const month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const quarter = `Q${Math.floor(d.getMonth() / 3) + 1}`;
+    const dayOfWeek = DOW_NAMES[(d.getDay() + 6) % 7];
+    const bType = buyerType(r.CustomerID);
+
+    allInvoices.add(r.InvoiceNo);
+    netSales += r.TotalPrice;
+    unitsTotal += r.Quantity;
+    if (bType === 'Repeat') repeatRevenue += r.TotalPrice;
+    else if (bType === 'One-Time') onetimeRevenue += r.TotalPrice;
+
+    const sliceKey = `${quarter}\u0001${month}\u0001${r.Country}\u0001${bType}`;
+    sliceRev.set(sliceKey, (sliceRev.get(sliceKey) ?? 0) + r.TotalPrice);
+    sliceUnits.set(sliceKey, (sliceUnits.get(sliceKey) ?? 0) + r.Quantity);
+    bumpSet(sliceOrders, sliceKey, r.InvoiceNo);
+    bumpSet(sliceCustomers, sliceKey, r.CustomerID);
+
+    const dhKey = `${quarter}\u0001${dayOfWeek}\u0001${d.getHours()}`;
+    dayHourRev.set(dhKey, (dayHourRev.get(dhKey) ?? 0) + r.TotalPrice);
+    bumpSet(dayHourOrders, dhKey, r.InvoiceNo);
+
+    skuRev.set(r.StockCode, (skuRev.get(r.StockCode) ?? 0) + r.TotalPrice);
+    skuUnits.set(r.StockCode, (skuUnits.get(r.StockCode) ?? 0) + r.Quantity);
+    bumpSet(skuOrders, r.StockCode, r.InvoiceNo);
+
+    if (r.CustomerID !== 'Guest') {
+      vipSpend.set(r.CustomerID, (vipSpend.get(r.CustomerID) ?? 0) + r.TotalPrice);
+      vipUnits.set(r.CustomerID, (vipUnits.get(r.CustomerID) ?? 0) + r.Quantity);
+      bumpSet(vipOrders, r.CustomerID, r.InvoiceNo);
+      let countries = vipCountries.get(r.CustomerID);
+      if (!countries) {
+        countries = new Map<string, number>();
+        vipCountries.set(r.CustomerID, countries);
+      }
+      countries.set(r.Country, (countries.get(r.Country) ?? 0) + 1);
+    }
+  }
+
+  const slices: DataSlice[] = [];
+  for (const [key, revenue] of sliceRev) {
+    const [Quarter, Month, Country, BuyerType] = key.split('\u0001');
+    slices.push({
+      Quarter: Quarter as DataSlice['Quarter'],
+      Month,
+      Country,
+      BuyerType: BuyerType as DataSlice['BuyerType'],
+      revenue: round2(revenue),
+      orders: sliceOrders.get(key)?.size ?? 0,
+      customers: sliceCustomers.get(key)?.size ?? 0,
+      units: sliceUnits.get(key) ?? 0,
+    });
+  }
+
+  const day_hour: DayHourSlice[] = [];
+  for (const [key, revenue] of dayHourRev) {
+    const [Quarter, DayOfWeek, Hour] = key.split('\u0001');
+    day_hour.push({
+      Quarter: Quarter as DayHourSlice['Quarter'],
+      DayOfWeek,
+      Hour: Number(Hour),
+      revenue: round2(revenue),
+      orders: dayHourOrders.get(key)?.size ?? 0,
+    });
+  }
+  day_hour.sort((a, b) =>
+    a.Quarter === b.Quarter
+      ? a.DayOfWeek === b.DayOfWeek
+        ? a.Hour - b.Hour
+        : a.DayOfWeek.localeCompare(b.DayOfWeek)
+      : a.Quarter.localeCompare(b.Quarter),
+  );
+
+  const top_skus_revenue = [...skuRev.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 25)
+    .map(([StockCode, revenue]) => ({
+      StockCode,
+      Description: canonicalDesc.get(StockCode) ?? '',
+      revenue: round2(revenue),
+      units: skuUnits.get(StockCode) ?? 0,
+      orders: skuOrders.get(StockCode)?.size ?? 0,
+    }));
+
+  const top_skus_volume = [...skuUnits.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 15)
+    .map(([StockCode, units]) => ({
+      StockCode,
+      Description: canonicalDesc.get(StockCode) ?? '',
+      units,
+      revenue: round2(skuRev.get(StockCode) ?? 0),
+      orders: skuOrders.get(StockCode)?.size ?? 0,
+    }));
+
+  const modeCountry = (countries: Map<string, number>): string => {
+    let best = '';
+    let bestN = -1;
+    for (const [c, n] of countries) {
+      if (n > bestN || (n === bestN && c < best)) {
+        best = c;
+        bestN = n;
+      }
+    }
+    return best;
+  };
+
+  const top_10_vips = [...vipSpend.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 10)
+    .map(([CustomerID, total_spend]) => ({
+      CustomerID,
+      Country: modeCountry(vipCountries.get(CustomerID) ?? new Map()),
+      total_spend: round2(total_spend),
+      orders: vipOrders.get(CustomerID)?.size ?? 0,
+      units: vipUnits.get(CustomerID) ?? 0,
+    }));
+
+  const uniqueOrders = allInvoices.size;
+  const uniqueCustomers = ordersPerCustomer.size;
+
+  return {
+    overall: {
+      cleaned_rows: rows.length,
+      net_sales: round2(netSales),
+      unique_orders: uniqueOrders,
+      unique_customers: uniqueCustomers,
+      aov: round2(netSales / uniqueOrders),
+      repeat_customer_count: repeatIds.size,
+      onetime_customer_count: uniqueCustomers - repeatIds.size,
+      repeat_revenue: round2(repeatRevenue),
+      onetime_revenue: round2(onetimeRevenue),
+    },
+    slices,
+    day_hour,
+    top_skus_revenue,
+    top_skus_volume,
+    top_10_vips,
+  };
+}
+
+function bumpSet(map: Map<string, Set<string>>, key: string, value: string): void {
+  let set = map.get(key);
+  if (!set) {
+    set = new Set<string>();
+    map.set(key, set);
+  }
+  set.add(value);
+}
+
+const retailCsvPath = resolveRetailCsvPath();
+if (!fs.existsSync(retailCsvPath)) {
+  throw new Error(
+    `Cleaned dataset not found at ${retailCsvPath}. The AI playbook app aggregates every metric ` +
+      `directly from data/cleaned_retail_data.csv (single source of truth). ` +
+      `Set RETAIL_CSV_PATH if the dataset lives elsewhere.`,
+  );
+}
+const dashboardData = buildDashboardData(loadRetailRows(retailCsvPath));
 const KNOWN_COUNTRIES = new Set<string>(['All', ...dashboardData.slices.map((s) => s.Country)]);
 
 function getGeminiClient(): GoogleGenAI {
@@ -257,12 +583,28 @@ function buildAnalyticsSnapshot(quarter: QuarterFilter, market: MarketFilter, co
   };
 }
 
+// The client's engagement brief explicitly asks for recommendations on:
+// (1) SKU bundling, (2) inventory focus for top sellers, (3) win-back campaigns
+// for lapsed/one-time buyers — plus VIP retention and international growth.
+const CLIENT_DEMANDS = [
+  'Bundle high-volume, low-effective-price SKUs into multi-packs to lift AOV and pick-pack efficiency.',
+  'Focus inventory depth on top-revenue SKUs while protecting against one-off wholesale spikes.',
+  'Run win-back campaigns for lapsed repeat buyers and one-time purchasers (segmented by value and recency).',
+  'Protect and grow VIP accounts and repeat-buyer revenue share.',
+  'Expand high-AOV international markets (ex-UK) with localized shipping and account coverage.',
+].join(' ');
+
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '32kb' }));
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true });
+  });
+
+  // Deterministic analytics payload, aggregated live from the cleaned CSV.
+  app.get('/api/analytics', (_req, res) => {
+    res.json(dashboardData);
   });
 
   app.post('/api/recommendations', requireGoogleAuth, async (req: AuthenticatedRequest, res) => {
@@ -328,13 +670,14 @@ async function startServer() {
           `Generate 5 strategic, actionable e-commerce recommendations for leadership based strictly on the aggregated UK & international online retail metrics below.`,
           `Active Scope -> Quarter: ${quarter}, Market: ${market}, Country: ${rawCountry}, Strategic Lens: ${focus}.`,
           `Focus Guidance: ${focusGuidance[focus]}`,
+          `The client's engagement brief explicitly demands recommendations on: ${CLIENT_DEMANDS} Address every one of these client demands that is relevant to the selected scope, in addition to the focus guidance.`,
           `Notice if 'Guest' appears in vipsInScope: explicitly treat 'Guest' as anonymous/untracked checkouts rather than a single named VIP account.`,
           `Retail Analytics Snapshot (JSON):`,
           JSON.stringify(snapshot),
         ].join('\n\n'),
         config: {
           systemInstruction:
-            'You are a Principal E-Commerce Retail Strategist. Every recommendation MUST cite exact £ revenue, order counts, AOVs, percentages, SKU codes, or country figures strictly from the provided JSON snapshot. Never invent numbers, never output generic textbook advice, and keep each recommendation crisp, commercial, and immediately actionable. Return valid JSON matching the requested schema.',
+            'You are a Principal E-Commerce Retail Strategist. Every recommendation MUST cite exact £ revenue, order counts, AOVs, percentages, SKU codes, or country figures strictly from the provided JSON snapshot. Never invent numbers, never output generic textbook advice, and keep each recommendation crisp, commercial, and immediately actionable. Where the client demands bundling, inventory focus, or win-back campaigns, make the recommendation concretely operational (named SKUs, named segments, named markets). Return valid JSON matching the requested schema.',
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,

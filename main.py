@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import zipfile
 from pathlib import Path
@@ -65,94 +64,6 @@ def clean_retail_data(df: pd.DataFrame) -> pd.DataFrame:
     df_clean = df_clean[valid_mask].copy()
     df_clean["TotalPrice"] = df_clean["Quantity"] * df_clean["UnitPrice"]
     return df_clean
-
-
-def build_dashboard_payload(df_clean: pd.DataFrame) -> dict:
-    df = df_clean.copy()
-    df["Month"] = df["InvoiceDate"].dt.to_period("M").astype(str)
-    df["Quarter"] = "Q" + df["InvoiceDate"].dt.quarter.astype(str)
-    df["DayOfWeek"] = df["InvoiceDate"].dt.day_name()
-    df["Hour"] = df["InvoiceDate"].dt.hour
-
-    # Separate identified customers from Guest checkouts for retention & VIP metrics
-    df_id = df[df["CustomerID"] != "Guest"]
-    cust_orders = df_id.groupby("CustomerID")["InvoiceNo"].nunique()
-    repeat_ids = set(cust_orders[cust_orders > 1].index)
-
-    def classify_buyer(cid: str) -> str:
-        if cid == "Guest":
-            return "Guest"
-        return "Repeat" if cid in repeat_ids else "One-Time"
-
-    df["BuyerType"] = df["CustomerID"].map(classify_buyer)
-
-    # Canonical mode description per StockCode so split descriptions aggregate cleanly
-    mode_desc = df.groupby("StockCode")["Description"].agg(
-        lambda s: s.mode().iloc[0] if not s.mode().empty else s.iloc[0]
-    )
-    df["CanonicalDesc"] = df["StockCode"].map(mode_desc)
-
-    net_sales = float(df["TotalPrice"].sum())
-    unique_orders = int(df["InvoiceNo"].nunique())
-
-    return {
-        "overall": {
-            "cleaned_rows": int(len(df)),
-            "net_sales": round(net_sales, 2),
-            "unique_orders": unique_orders,
-            "unique_customers": int(df_id["CustomerID"].nunique()),
-            "aov": round(net_sales / unique_orders, 2),
-            "repeat_customer_count": int(len(repeat_ids)),
-            "onetime_customer_count": int(df_id["CustomerID"].nunique() - len(repeat_ids)),
-            "repeat_revenue": round(float(df[df["BuyerType"] == "Repeat"]["TotalPrice"].sum()), 2),
-            "onetime_revenue": round(float(df[df["BuyerType"] == "One-Time"]["TotalPrice"].sum()), 2),
-            "guest_revenue": round(float(df[df["BuyerType"] == "Guest"]["TotalPrice"].sum()), 2),
-            "guest_orders": int(df[df["BuyerType"] == "Guest"]["InvoiceNo"].nunique()),
-        },
-        "slices": (
-            df.groupby(["Quarter", "Month", "Country", "BuyerType"], as_index=False)
-            .agg(
-                revenue=("TotalPrice", "sum"),
-                orders=("InvoiceNo", "nunique"),
-                customers=("CustomerID", "nunique"),
-                units=("Quantity", "sum"),
-            )
-            .round({"revenue": 2})
-            .to_dict(orient="records")
-        ),
-        "day_hour": (
-            df.groupby(["Quarter", "DayOfWeek", "Hour"], as_index=False)
-            .agg(revenue=("TotalPrice", "sum"), orders=("InvoiceNo", "nunique"))
-            .round({"revenue": 2})
-            .to_dict(orient="records")
-        ),
-        "top_skus_revenue": (
-            df.groupby(["StockCode", "CanonicalDesc"], as_index=False)
-            .agg(revenue=("TotalPrice", "sum"), units=("Quantity", "sum"), orders=("InvoiceNo", "nunique"))
-            .rename(columns={"CanonicalDesc": "Description"})
-            .sort_values("revenue", ascending=False)
-            .head(25)
-            .round({"revenue": 2})
-            .to_dict(orient="records")
-        ),
-        "top_skus_volume": (
-            df.groupby(["StockCode", "CanonicalDesc"], as_index=False)
-            .agg(units=("Quantity", "sum"), revenue=("TotalPrice", "sum"), orders=("InvoiceNo", "nunique"))
-            .rename(columns={"CanonicalDesc": "Description"})
-            .sort_values("units", ascending=False)
-            .head(15)
-            .round({"revenue": 2})
-            .to_dict(orient="records")
-        ),
-        "top_10_vips": (
-            df_id.groupby(["CustomerID", "Country"], as_index=False)
-            .agg(total_spend=("TotalPrice", "sum"), orders=("InvoiceNo", "nunique"), units=("Quantity", "sum"))
-            .sort_values("total_spend", ascending=False)
-            .head(10)
-            .round({"total_spend": 2})
-            .to_dict(orient="records")
-        ),
-    }
 
 
 def generate_executive_pdf(df_raw: pd.DataFrame, df_clean: pd.DataFrame, output_pdf: Path) -> None:
@@ -373,14 +284,10 @@ def main() -> None:
     cleaned_csv.parent.mkdir(parents=True, exist_ok=True)
     df_clean.to_csv(cleaned_csv, index=False)
 
-    payload = build_dashboard_payload(df_clean)
-    json_path = args.output_dir / "dashboard_data.json"
-    json_path.write_text(json.dumps(payload), encoding="utf-8")
-
     pdf_path = args.output_dir / "executive_summary.pdf"
     generate_executive_pdf(df_raw, df_clean, pdf_path)
 
-    print(f"Exported: {cleaned_csv}, {json_path}, {pdf_path}")
+    print(f"Exported: {cleaned_csv}, {pdf_path}")
 
 
 if __name__ == "__main__":

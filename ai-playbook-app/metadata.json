@@ -1,0 +1,6 @@
+{
+  "name": "RetailPulse BI — E-Commerce Sales & Audit Suite",
+  "description": "Interactive retail sales and customer retention dashboard with AI strategic recommendations, reconciled to the cleaned retail dataset.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -12,18 +12,15 @@ End-to-end data cleaning, executive reporting, and interactive BI dashboard pipe
 RetailPulse-BI/
 ├── README.md                   # This guide: methodology, metrics, quick start
 ├── requirements.txt            # Pinned Python dependencies for the notebook/pipeline
-├── .gitignore                  # Keeps the repo clean (zips, checkpoints, caches)
-├── ecommerce_dashboard.html    # Client Deliverable 1 — standalone dashboard (open directly)
-├── executive_summary.pdf       # Client Deliverable 2 — 5-minute executive report
-├── ecommerce_analysis.ipynb    # Client Deliverable 3a — reproducible EDA + cleaning gate
-├── dashboard_data.json         # Deterministic pre-aggregations powering the dashboard
-├── main.py                     # Raw-export -> cleaned CSV -> JSON -> PDF pipeline (CLI)
+├── .gitignore
+├── main.py                     # Raw-export -> cleaned CSV -> executive PDF pipeline (CLI)
+├── ecommerce_dashboard.html    # Deliverable 1 — standalone dashboard (open directly, works offline)
+├── executive_summary.pdf       # Deliverable 2 — 5-minute executive report
+├── ecommerce_analysis.ipynb    # Deliverable 3a — reproducible EDA + cleaning gate
 ├── data/
-│   ├── cleaned_retail_data.csv # Client Deliverable 3b — cleaned dataset (524,878 rows)
-│   └── .gitkeep
-├── src/                        # (Optional) Vite + React explorer app
-├── public/assets/aistudio/     # Copies of the deliverables served by the web app
-└── ecommerce_analytics_deliverable.zip  # Complete client handoff bundle
+│   └── cleaned_retail_data.csv # Deliverable 3b — cleaned dataset (524,878 rows)
+└── ai-playbook-app/            # Optional add-on: React + Gemini AI strategic playbook app
+    └── README.md               # App setup, security notes, API-key handling
 ```
 
 ## Quick Start
@@ -34,9 +31,9 @@ Everything (data payload **and** Plotly.js) is embedded in the single file, so i
 
 **Filters:** Quarter (`All / Q1 / Q2 / Q3 / Q4` — calendar quarters, Dec 2010 counts as Q4) ×
 Market (`All Markets / United Kingdom / International Ex-UK / top 8 individual countries`).
-All five KPI cards and all five charts recompute from the pre-aggregated filter cube.
+All five KPI cards and all five charts recompute from the embedded filter cube.
 
-### 2. Re-Run the Analysis (Optional)
+### 2. Re-Run the Analysis
 1. Create a virtual environment and install pinned dependencies:
    ```bash
    python -m venv .venv
@@ -48,10 +45,11 @@ All five KPI cards and all five charts recompute from the pre-aggregated filter 
    jupyter notebook ecommerce_analysis.ipynb
    ```
    It re-derives every headline metric from the CSV and hard-fails (assertions) if anything drifts.
-3. To rebuild the dashboard payload from the notebook outputs:
-   `dashboard_data.json` is checked into the repo; regenerate it from the cleaning pipeline on a raw export:
+   The appendix cell also extracts the JSON payload embedded inside `ecommerce_dashboard.html`
+   and cross-checks it, so notebook, dashboard and PDF can never silently disagree.
+3. To rebuild the deliverables from a raw client export (CSV or ZIP):
    ```bash
-   python main.py --input data/e-commerce-data.zip --output-dir .
+   python main.py --input path/to/e-commerce-data.zip --output-dir .
    ```
 
 ## Data Cleaning Rules Applied
@@ -84,3 +82,15 @@ All five KPI cards and all five charts recompute from the pre-aggregated filter 
 | Repeat Buyer | Identified customer with ≥ 2 distinct invoices within the selected view |
 | Days Inactive | Measured to `2011-12-10` (max invoice date + 1) |
 | Non-merch SKUs | `DOT, POST, M, AMAZONFEE, BANK CHARGES, CRUK, S, D, B` — postage, manual adjustments, fees |
+
+## Optional Add-On: AI Strategic Playbook App
+
+`ai-playbook-app/` contains a self-contained React + Express web app that renders the same analytics
+and generates **Gemini AI strategic recommendations** (anchored to this project's client priorities:
+SKU bundling, inventory focus, win-back campaigns, VIP retention, international growth).
+
+- The app aggregates every metric **live from `data/cleaned_retail_data.csv` at server startup** —
+  it consumes the exact same reference file as the notebook, so there is no second data copy.
+- **No API keys are committed.** The Gemini key is read from the `GEMINI_API_KEY` environment
+  variable (see `ai-playbook-app/.env.example`); the only config file checked in is the public
+  Firebase web-client config. See `ai-playbook-app/README.md` for setup and the security notes.
