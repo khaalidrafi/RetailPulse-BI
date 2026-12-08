@@ -8,3 +8,11 @@ coverage/
 !.env.example
 __pycache__/
 *.pyc
+
+# --- gig repo hygiene ---
+# client delivery bundles and raw/huge archives are delivered out-of-band
+*.zip
+.venv/
+.ipynb_checkpoints/
+*.ipynb_meta
+.DS_Store?
