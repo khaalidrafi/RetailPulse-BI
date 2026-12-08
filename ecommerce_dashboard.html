@@ -1,0 +1,1279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>E-Commerce Sales &amp; Retention Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+  <style>
+    :root {
+      --bg-canvas: #f8fafc;
+      --bg-surface: #ffffff;
+      --bg-subtle: #f1f5f9;
+      --border-hairline: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --navy: #1e3a5f;
+      --blue: #2563eb;
+      --teal: #0f766e;
+      --amber: #d97706;
+      --emerald: #16a34a;
+      --radius-lg: 12px;
+      --radius-md: 8px;
+      --radius-sm: 6px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .mono, .tabular {
+      font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tabular-sans {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Top Header */
+    .topbar {
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-hairline);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+    }
+
+    .topbar-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand-title {
+      font-size: 1.125rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      margin: 0;
+      white-space: nowrap;
+    }
+
+    .brand-meta {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sep { color: var(--border-strong); }
+
+    /* Filter Bar */
+    .filter-bar {
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .filter-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .filter-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .filter-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .segmented {
+      display: inline-flex;
+      align-items: center;
+      background: var(--bg-subtle);
+      padding: 3px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-hairline);
+      gap: 2px;
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .seg-btn:hover { color: var(--text-primary); }
+
+    .seg-btn.active {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+
+    .select-input, .search-input {
+      font-family: inherit;
+      font-size: 0.8125rem;
+      color: var(--text-primary);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 7px 12px;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .select-input:focus, .search-input:focus {
+      border-color: var(--navy);
+      box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.12);
+    }
+
+    .btn-ghost {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .btn-ghost:hover {
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    @media (max-width: 1200px) {
+      .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 720px) {
+      .kpi-grid { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+    }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+    }
+
+    .kpi-label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+    }
+
+    .kpi-value {
+      font-size: 1.65rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      line-height: 1.2;
+      margin-bottom: 6px;
+    }
+
+    .kpi-sub {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    /* Charts Grid */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    .grid-12 {
+      display: grid;
+      grid-template-columns: 7fr 5fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 1080px) {
+      .grid-2, .grid-12 { grid-template-columns: 1fr; }
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .card-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin: 0;
+    }
+
+    .card-desc {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin: 3px 0 0 0;
+    }
+
+    .chart-box {
+      width: 100%;
+      height: 360px;
+    }
+
+    .chart-box-tall {
+      width: 100%;
+      height: 410px;
+    }
+
+    .toggle-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .toggle-check input {
+      accent-color: var(--navy);
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+
+    thead th {
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      font-weight: 600;
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border-hairline);
+      white-space: nowrap;
+    }
+
+    thead th.num, tbody td.num { text-align: right; }
+
+    thead th.sortable {
+      cursor: pointer;
+      user-select: none;
+    }
+
+    thead th.sortable:hover { color: var(--text-primary); }
+
+    tbody td {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border-hairline);
+      color: var(--text-primary);
+      vertical-align: middle;
+    }
+
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: #f8fafc; }
+
+    .sku-code {
+      font-weight: 600;
+      color: var(--navy);
+    }
+
+    .empty-state {
+      padding: 36px 20px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.875rem;
+    }
+
+    .footnote {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      margin-top: 10px;
+      line-height: 1.45;
+    }
+
+    .offline-banner {
+      display: none;
+      background: #fef3c7;
+      border: 1px solid #f59e0b;
+      color: #92400e;
+      padding: 10px 16px;
+      border-radius: var(--radius-md);
+      font-size: 0.82rem;
+    }
+
+    footer {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 16px 24px 32px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div>
+        <h1 class="brand-title">E-Commerce Sales &amp; Retention Dashboard</h1>
+        <div class="brand-meta">
+          <span>Period: Dec 01, 2010 – Dec 09, 2011</span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span>524,878 Cleaned Line-Items</span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span id="scope-summary">Scope: All Quarters · All Markets (38 Countries)</span>
+        </div>
+      </div>
+      <div class="brand-meta">
+        <span class="mono" id="header-net-sales">£10,642,110.80 Net Sales</span>
+      </div>
+    </div>
+  </header>
+
+  <section class="filter-bar" aria-label="Dashboard Filters">
+    <div class="filter-inner">
+      <div class="filter-group">
+        <span class="filter-label">Quarter</span>
+        <div class="segmented" id="quarter-filters" role="group" aria-label="Quarter Filter">
+          <button type="button" class="seg-btn active" data-quarter="All">All</button>
+          <button type="button" class="seg-btn" data-quarter="Q1">Q1</button>
+          <button type="button" class="seg-btn" data-quarter="Q2">Q2</button>
+          <button type="button" class="seg-btn" data-quarter="Q3">Q3</button>
+          <button type="button" class="seg-btn" data-quarter="Q4">Q4</button>
+        </div>
+      </div>
+
+      <div class="filter-group">
+        <span class="filter-label">Market</span>
+        <div class="segmented" id="market-filters" role="group" aria-label="Market Segment Filter">
+          <button type="button" class="seg-btn active" data-market="All">All Markets</button>
+          <button type="button" class="seg-btn" data-market="United Kingdom">United Kingdom</button>
+          <button type="button" class="seg-btn" data-market="International">International Only (Ex-UK)</button>
+        </div>
+
+        <label for="country-select" class="filter-label" style="margin-left: 6px;">Country</label>
+        <select id="country-select" class="select-input" aria-label="Specific Country Filter">
+          <option value="All">All Countries</option>
+        </select>
+
+        <button type="button" id="reset-filters" class="btn-ghost">Reset Filters</button>
+      </div>
+    </div>
+  </section>
+
+  <main class="container">
+    <div id="plotly-offline-warning" class="offline-banner">
+      Plotly.js CDN could not load (offline environment). Data tables and KPI cards remain fully interactive; connect to the internet to render interactive charts.
+    </div>
+
+    <!-- KPI Cards -->
+    <section class="kpi-grid" aria-label="Key Performance Indicators">
+      <article class="card">
+        <div class="kpi-label">True Net Sales</div>
+        <div class="kpi-value mono" id="kpi-sales">£10,642,110.80</div>
+        <div class="kpi-sub tabular-sans" id="kpi-sales-sub">5,572,420 units sold · 100.0% of total</div>
+      </article>
+
+      <article class="card">
+        <div class="kpi-label">Unique Orders</div>
+        <div class="kpi-value mono" id="kpi-orders">19,962</div>
+        <div class="kpi-sub tabular-sans" id="kpi-orders-sub">100.0% of annual orders</div>
+      </article>
+
+      <article class="card">
+        <div class="kpi-label">Average Order Value (AOV)</div>
+        <div class="kpi-value mono" id="kpi-aov">£533.12</div>
+        <div class="kpi-sub tabular-sans" id="kpi-aov-sub">Overall baseline: £533.12</div>
+      </article>
+
+      <article class="card">
+        <div class="kpi-label" id="kpi-cust-label">Active Customers</div>
+        <div class="kpi-value mono" id="kpi-cust">4,339</div>
+        <div class="kpi-sub tabular-sans" id="kpi-cust-sub">2,846 repeat · 1,493 one-time</div>
+      </article>
+
+      <article class="card">
+        <div class="kpi-label">Repeat Buyer Revenue Share</div>
+        <div class="kpi-value mono" id="kpi-repeat">94.23%</div>
+        <div class="kpi-sub tabular-sans" id="kpi-repeat-sub">£10,028,121.24 repeat vs £613,989.56 one-time</div>
+      </article>
+    </section>
+
+    <!-- Row 1: Monthly Trend & Retention Split -->
+    <section class="grid-12">
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Monthly Net Revenue &amp; Order Volume Trend</h2>
+            <p class="card-desc">Filtered dynamically by Quarter and Market. Note: 2011-12 covers Dec 1–9 only.</p>
+          </div>
+        </div>
+        <div id="chart-monthly" class="chart-box"></div>
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Customer Retention Split</h2>
+            <p class="card-desc">Repeat Buyers vs. One-Time Shoppers: Customer % vs. Revenue %</p>
+          </div>
+        </div>
+        <div id="chart-retention" class="chart-box"></div>
+      </article>
+    </section>
+
+    <!-- Row 2: Day/Hour Heatmap & Geographic Markets -->
+    <section class="grid-2">
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Revenue Spikes by Day of Week &amp; Hour</h2>
+            <p class="card-desc">Filtered by Quarter (all markets). Zero Saturday orders recorded.</p>
+          </div>
+          <div class="segmented" id="heatmap-metric" role="group" aria-label="Heatmap Metric">
+            <button type="button" class="seg-btn active" data-metric="revenue">Revenue (£)</button>
+            <button type="button" class="seg-btn" data-metric="orders">Orders</button>
+          </div>
+        </div>
+        <div id="chart-heatmap" class="chart-box-tall"></div>
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">International Markets (Ex-UK) &amp; Geographic Split</h2>
+            <p class="card-desc">Top 10 non-UK countries by revenue alongside UK vs. International share.</p>
+          </div>
+          <div class="segmented" id="geo-view" role="group" aria-label="Geographic View">
+            <button type="button" class="seg-btn active" data-geo="intl">Top 10 Ex-UK</button>
+            <button type="button" class="seg-btn" data-geo="split">UK vs. Ex-UK</button>
+          </div>
+        </div>
+        <div id="chart-geo" class="chart-box-tall"></div>
+      </article>
+    </section>
+
+    <!-- Row 3: Top SKUs Revenue vs High Volume -->
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Top SKUs: Revenue Winners vs. High-Volume Items</h2>
+          <p class="card-desc">Annual SKU catalog performance comparing top revenue generators against high-unit picks.</p>
+        </div>
+        <div class="filter-group">
+          <label class="toggle-check">
+            <input type="checkbox" id="exclude-non-merch" />
+            <span>Exclude Postage &amp; Manual Fees (DOT, POST, M)</span>
+          </label>
+          <div class="segmented" id="sku-view" role="group" aria-label="SKU Chart View">
+            <button type="button" class="seg-btn active" data-skuview="revenue">Top 15 Revenue</button>
+            <button type="button" class="seg-btn" data-skuview="volume">Top 15 Volume</button>
+            <button type="button" class="seg-btn" data-skuview="scatter">Revenue vs. Units</button>
+          </div>
+        </div>
+      </div>
+      <div id="chart-skus" class="chart-box-tall"></div>
+    </section>
+
+    <!-- Row 4: Searchable Executive Tables -->
+    <section class="grid-12">
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Top 25 Revenue SKUs</h2>
+            <p class="card-desc">Live search by StockCode or Description. Click column headers to sort.</p>
+          </div>
+          <input type="search" id="sku-search" class="search-input" placeholder="Search SKU or description..." aria-label="Search Top 25 SKUs" />
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th class="sortable" data-sort="StockCode">StockCode</th>
+                <th class="sortable" data-sort="Description">Description</th>
+                <th class="num sortable" data-sort="revenue">Revenue</th>
+                <th class="num sortable" data-sort="units">Units</th>
+                <th class="num sortable" data-sort="orders">Orders</th>
+                <th class="num sortable" data-sort="effPrice">Eff. Price</th>
+              </tr>
+            </thead>
+            <tbody id="sku-table-body"></tbody>
+          </table>
+        </div>
+        <p class="footnote" id="sku-table-count"></p>
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Top 10 Highest-Value VIP Customers</h2>
+            <p class="card-desc">Filtered by active Market selection. Includes unregistered Guest checkouts.</p>
+          </div>
+          <label class="toggle-check">
+            <input type="checkbox" id="exclude-guest-vip" />
+            <span>Identified Accounts Only</span>
+          </label>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>CustomerID</th>
+                <th>Country</th>
+                <th class="num">Orders</th>
+                <th class="num">Total Spend</th>
+                <th class="num">AOV</th>
+              </tr>
+            </thead>
+            <tbody id="vip-table-body"></tbody>
+          </table>
+        </div>
+        <p class="footnote">
+          Unregistered checkouts without a CustomerID are consolidated under <code>Guest</code> (UK: £1,716,719.45 across 1,374 orders). Toggle &ldquo;Identified Accounts Only&rdquo; above to focus on tracked VIP accounts.
+        </p>
+      </article>
+    </section>
+  </main>
+
+  <footer>
+    <span>Retail Analytics Deliverable · Self-Contained Client Dashboard (Embedded JSON, Zero External Fetch)</span>
+    <span>Source: cleaned_retail_data.csv (524,878 valid commercial rows)</span>
+  </footer>
+
+  <!-- Exact embedded dashboard_data.json -->
+  <script id="dashboard-data" type="application/json">{"overall":{"cleaned_rows":524878,"net_sales":10642110.8,"unique_orders":19962,"unique_customers":4339,"aov":533.12,"repeat_customer_count":2846,"onetime_customer_count":1493,"repeat_revenue":10028121.24,"onetime_revenue":613989.56},"slices":[{"Quarter":"Q1","Month":"2011-01","Country":"Australia","BuyerType":"Repeat","revenue":9017.71,"orders":9,"customers":7,"units":5644},{"Quarter":"Q1","Month":"2011-01","Country":"Belgium","BuyerType":"One-Time","revenue":225.6,"orders":1,"customers":1,"units":94},{"Quarter":"Q1","Month":"2011-01","Country":"Belgium","BuyerType":"Repeat","revenue":974.6,"orders":2,"customers":2,"units":698},{"Quarter":"Q1","Month":"2011-01","Country":"Channel Islands","BuyerType":"Repeat","revenue":675.58,"orders":1,"customers":1,"units":259},{"Quarter":"Q1","Month":"2011-01","Country":"Cyprus","BuyerType":"Repeat","revenue":547.5,"orders":1,"customers":1,"units":144},{"Quarter":"Q1","Month":"2011-01","Country":"EIRE","BuyerType":"Repeat","revenue":21904.19,"orders":7,"customers":2,"units":8794},{"Quarter":"Q1","Month":"2011-01","Country":"Finland","BuyerType":"Repeat","revenue":889.02,"orders":2,"customers":2,"units":765},{"Quarter":"Q1","Month":"2011-01","Country":"France","BuyerType":"One-Time","revenue":2047.26,"orders":6,"customers":6,"units":1000},{"Quarter":"Q1","Month":"2011-01","Country":"France","BuyerType":"Repeat","revenue":15692.86,"orders":23,"customers":18,"units":8199},{"Quarter":"Q1","Month":"2011-01","Country":"Germany","BuyerType":"One-Time","revenue":2232.39,"orders":2,"customers":2,"units":1820},{"Quarter":"Q1","Month":"2011-01","Country":"Germany","BuyerType":"Repeat","revenue":14648.45,"orders":29,"customers":26,"units":7233},{"Quarter":"Q1","Month":"2011-01","Country":"Greece","BuyerType":"One-Time","revenue":2661.24,"orders":1,"customers":1,"units":526},{"Quarter":"Q1","Month":"2011-01","Country":"Hong Kong","BuyerType":"Repeat","revenue":2230.96,"orders":1,"customers":1,"units":1061},{"Quarter":"Q1","Month":"2011-01","Country":"Iceland","BuyerType":"Repeat","revenue":475.39,"orders":1,"customers":1,"units":315},{"Quarter":"Q1","Month":"2011-01","Country":"Israel","BuyerType":"Repeat","revenue":379.84,"orders":1,"customers":1,"units":100},{"Quarter":"Q1","Month":"2011-01","Country":"Italy","BuyerType":"One-Time","revenue":452.85,"orders":1,"customers":1,"units":228},{"Quarter":"Q1","Month":"2011-01","Country":"Italy","BuyerType":"Repeat","revenue":1949.66,"orders":2,"customers":2,"units":893},{"Quarter":"Q1","Month":"2011-01","Country":"Lebanon","BuyerType":"One-Time","revenue":1693.88,"orders":1,"customers":1,"units":386},{"Quarter":"Q1","Month":"2011-01","Country":"Netherlands","BuyerType":"Repeat","revenue":26611.16,"orders":5,"customers":2,"units":20417},{"Quarter":"Q1","Month":"2011-01","Country":"Poland","BuyerType":"Repeat","revenue":613.22,"orders":1,"customers":1,"units":288},{"Quarter":"Q1","Month":"2011-01","Country":"Portugal","BuyerType":"Repeat","revenue":4055.71,"orders":4,"customers":4,"units":2094},{"Quarter":"Q1","Month":"2011-01","Country":"Singapore","BuyerType":"Repeat","revenue":2053.07,"orders":1,"customers":1,"units":1091},{"Quarter":"Q1","Month":"2011-01","Country":"Spain","BuyerType":"Repeat","revenue":10086.09,"orders":8,"customers":7,"units":3845},{"Quarter":"Q1","Month":"2011-01","Country":"Sweden","BuyerType":"Repeat","revenue":3486.32,"orders":2,"customers":2,"units":3097},{"Quarter":"Q1","Month":"2011-01","Country":"Switzerland","BuyerType":"Repeat","revenue":4231.23,"orders":3,"customers":3,"units":2993},{"Quarter":"Q1","Month":"2011-01","Country":"United Kingdom","BuyerType":"One-Time","revenue":95882.82,"orders":65,"customers":65,"units":83523},{"Quarter":"Q1","Month":"2011-01","Country":"United Kingdom","BuyerType":"Repeat","revenue":464093.01,"orders":906,"customers":583,"units":231592},{"Quarter":"Q1","Month":"2011-02","Country":"Australia","BuyerType":"Repeat","revenue":14695.42,"orders":5,"customers":4,"units":8680},{"Quarter":"Q1","Month":"2011-02","Country":"Austria","BuyerType":"One-Time","revenue":364.6,"orders":1,"customers":1,"units":197},{"Quarter":"Q1","Month":"2011-02","Country":"Austria","BuyerType":"Repeat","revenue":153.76,"orders":1,"customers":1,"units":145},{"Quarter":"Q1","Month":"2011-02","Country":"Belgium","BuyerType":"One-Time","revenue":274.2,"orders":2,"customers":2,"units":102},{"Quarter":"Q1","Month":"2011-02","Country":"Belgium","BuyerType":"Repeat","revenue":1906.87,"orders":6,"customers":5,"units":1000},{"Quarter":"Q1","Month":"2011-02","Country":"Channel Islands","BuyerType":"One-Time","revenue":1784.71,"orders":1,"customers":1,"units":935},{"Quarter":"Q1","Month":"2011-02","Country":"Cyprus","BuyerType":"One-Time","revenue":155.05,"orders":1,"customers":1,"units":29},{"Quarter":"Q1","Month":"2011-02","Country":"Cyprus","BuyerType":"Repeat","revenue":4179.19,"orders":5,"customers":3,"units":2162},{"Quarter":"Q1","Month":"2011-02","Country":"Czech Republic","BuyerType":"Repeat","revenue":549.26,"orders":1,"customers":1,"units":346},{"Quarter":"Q1","Month":"2011-02","Country":"Denmark","BuyerType":"Repeat","revenue":399.22,"orders":1,"customers":1,"units":224},{"Quarter":"Q1","Month":"2011-02","Country":"EIRE","BuyerType":"Repeat","revenue":12203.74,"orders":13,"customers":3,"units":5968},{"Quarter":"Q1","Month":"2011-02","Country":"Finland","BuyerType":"Repeat","revenue":205.16,"orders":1,"customers":1,"units":141},{"Quarter":"Q1","Month":"2011-02","Country":"France","BuyerType":"One-Time","revenue":779.92,"orders":2,"customers":2,"units":311},{"Quarter":"Q1","Month":"2011-02","Country":"France","BuyerType":"Repeat","revenue":7736.04,"orders":19,"customers":15,"units":5029},{"Quarter":"Q1","Month":"2011-02","Country":"Germany","BuyerType":"One-Time","revenue":238.85,"orders":1,"customers":1,"units":177},{"Quarter":"Q1","Month":"2011-02","Country":"Germany","BuyerType":"Repeat","revenue":9342.2,"orders":18,"customers":16,"units":4068},{"Quarter":"Q1","Month":"2011-02","Country":"Israel","BuyerType":"Repeat","revenue":779.1,"orders":1,"customers":1,"units":286},{"Quarter":"Q1","Month":"2011-02","Country":"Italy","BuyerType":"Repeat","revenue":256.0,"orders":1,"customers":1,"units":111},{"Quarter":"Q1","Month":"2011-02","Country":"Japan","BuyerType":"Repeat","revenue":5780.81,"orders":2,"customers":2,"units":2999},{"Quarter":"Q1","Month":"2011-02","Country":"Netherlands","BuyerType":"Repeat","revenue":23011.91,"orders":5,"customers":2,"units":16387},{"Quarter":"Q1","Month":"2011-02","Country":"Norway","BuyerType":"One-Time","revenue":334.4,"orders":1,"customers":1,"units":197},{"Quarter":"Q1","Month":"2011-02","Country":"Norway","BuyerType":"Repeat","revenue":296.5,"orders":1,"customers":1,"units":98},{"Quarter":"Q1","Month":"2011-02","Country":"Poland","BuyerType":"Repeat","revenue":604.05,"orders":2,"customers":2,"units":297},{"Quarter":"Q1","Month":"2011-02","Country":"Portugal","BuyerType":"Repeat","revenue":1213.9,"orders":2,"customers":2,"units":558},{"Quarter":"Q1","Month":"2011-02","Country":"Saudi Arabia","BuyerType":"One-Time","revenue":145.92,"orders":1,"customers":1,"units":80},{"Quarter":"Q1","Month":"2011-02","Country":"Spain","BuyerType":"Repeat","revenue":2114.5,"orders":4,"customers":4,"units":870},{"Quarter":"Q1","Month":"2011-02","Country":"Sweden","BuyerType":"Repeat","revenue":509.5,"orders":1,"customers":1,"units":250},{"Quarter":"Q1","Month":"2011-02","Country":"Switzerland","BuyerType":"One-Time","revenue":1340.32,"orders":1,"customers":1,"units":560},{"Quarter":"Q1","Month":"2011-02","Country":"Switzerland","BuyerType":"Repeat","revenue":1314.6,"orders":4,"customers":3,"units":547},{"Quarter":"Q1","Month":"2011-02","Country":"United Arab Emirates","BuyerType":"One-Time","revenue":889.24,"orders":1,"customers":1,"units":496},{"Quarter":"Q1","Month":"2011-02","Country":"United Kingdom","BuyerType":"One-Time","revenue":22920.28,"orders":75,"customers":75,"units":11573},{"Quarter":"Q1","Month":"2011-02","Country":"United Kingdom","BuyerType":"Repeat","revenue":406066.34,"orders":920,"customers":605,"units":218111},{"Quarter":"Q1","Month":"2011-03","Country":"Australia","BuyerType":"Repeat","revenue":17223.99,"orders":3,"customers":3,"units":10439},{"Quarter":"Q1","Month":"2011-03","Country":"Austria","BuyerType":"One-Time","revenue":1708.12,"orders":2,"customers":2,"units":982},{"Quarter":"Q1","Month":"2011-03","Country":"Belgium","BuyerType":"One-Time","revenue":559.12,"orders":1,"customers":1,"units":171},{"Quarter":"Q1","Month":"2011-03","Country":"Belgium","BuyerType":"Repeat","revenue":2792.86,"orders":8,"customers":7,"units":1612},{"Quarter":"Q1","Month":"2011-03","Country":"Canada","BuyerType":"One-Time","revenue":140.54,"orders":1,"customers":1,"units":88},{"Quarter":"Q1","Month":"2011-03","Country":"Channel Islands","BuyerType":"Repeat","revenue":3509.33,"orders":3,"customers":3,"units":2104},{"Quarter":"Q1","Month":"2011-03","Country":"Cyprus","BuyerType":"Repeat","revenue":938.39,"orders":1,"customers":1,"units":1005},{"Quarter":"Q1","Month":"2011-03","Country":"Denmark","BuyerType":"Repeat","revenue":3978.99,"orders":1,"customers":1,"units":879},{"Quarter":"Q1","Month":"2011-03","Country":"EIRE","BuyerType":"Repeat","revenue":22197.51,"orders":23,"customers":4,"units":9580},{"Quarter":"Q1","Month":"2011-03","Country":"Finland","BuyerType":"Repeat","revenue":5936.82,"orders":5,"customers":1,"units":2536},{"Quarter":"Q1","Month":"2011-03","Country":"France","BuyerType":"One-Time","revenue":456.9,"orders":1,"customers":1,"units":133},{"Quarter":"Q1","Month":"2011-03","Country":"France","BuyerType":"Repeat","revenue":14128.05,"orders":24,"customers":16,"units":8555},{"Quarter":"Q1","Month":"2011-03","Country":"Germany","BuyerType":"One-Time","revenue":620.7,"orders":2,"customers":2,"units":267},{"Quarter":"Q1","Month":"2011-03","Country":"Germany","BuyerType":"Repeat","revenue":13771.99,"orders":30,"customers":22,"units":7472},{"Quarter":"Q1","Month":"2011-03","Country":"Greece","BuyerType":"One-Time","revenue":387.31,"orders":1,"customers":1,"units":289},{"Quarter":"Q1","Month":"2011-03","Country":"Hong Kong","BuyerType":"Repeat","revenue":2583.76,"orders":1,"customers":1,"units":1},{"Quarter":"Q1","Month":"2011-03","Country":"Italy","BuyerType":"One-Time","revenue":1017.68,"orders":1,"customers":1,"units":440},{"Quarter":"Q1","Month":"2011-03","Country":"Italy","BuyerType":"Repeat","revenue":789.13,"orders":3,"customers":2,"units":248},{"Quarter":"Q1","Month":"2011-03","Country":"Japan","BuyerType":"Repeat","revenue":48.9,"orders":3,"customers":3,"units":21},{"Quarter":"Q1","Month":"2011-03","Country":"Netherlands","BuyerType":"Repeat","revenue":22416.49,"orders":8,"customers":4,"units":14828},{"Quarter":"Q1","Month":"2011-03","Country":"Norway","BuyerType":"Repeat","revenue":1265.31,"orders":4,"customers":1,"units":156},{"Quarter":"Q1","Month":"2011-03","Country":"Poland","BuyerType":"Repeat","revenue":317.78,"orders":1,"customers":1,"units":162},{"Quarter":"Q1","Month":"2011-03","Country":"Portugal","BuyerType":"One-Time","revenue":400.54,"orders":1,"customers":1,"units":217},{"Quarter":"Q1","Month":"2011-03","Country":"Portugal","BuyerType":"Repeat","revenue":2260.31,"orders":4,"customers":3,"units":1409},{"Quarter":"Q1","Month":"2011-03","Country":"Spain","BuyerType":"Repeat","revenue":5363.15,"orders":8,"customers":8,"units":2545},{"Quarter":"Q1","Month":"2011-03","Country":"Sweden","BuyerType":"Repeat","revenue":4720.58,"orders":3,"customers":2,"units":5407},{"Quarter":"Q1","Month":"2011-03","Country":"Switzerland","BuyerType":"Repeat","revenue":1870.23,"orders":3,"customers":3,"units":986},{"Quarter":"Q1","Month":"2011-03","Country":"United Kingdom","BuyerType":"One-Time","revenue":32377.24,"orders":116,"customers":116,"units":18428},{"Quarter":"Q1","Month":"2011-03","Country":"United Kingdom","BuyerType":"Repeat","revenue":552433.54,"orders":1192,"customers":765,"units":285639},{"Quarter":"Q2","Month":"2011-04","Country":"Australia","BuyerType":"Repeat","revenue":771.6,"orders":2,"customers":2,"units":225},{"Quarter":"Q2","Month":"2011-04","Country":"Austria","BuyerType":"Repeat","revenue":680.78,"orders":2,"customers":2,"units":311},{"Quarter":"Q2","Month":"2011-04","Country":"Belgium","BuyerType":"One-Time","revenue":476.49,"orders":1,"customers":1,"units":190},{"Quarter":"Q2","Month":"2011-04","Country":"Belgium","BuyerType":"Repeat","revenue":1512.99,"orders":5,"customers":5,"units":993},{"Quarter":"Q2","Month":"2011-04","Country":"Brazil","BuyerType":"One-Time","revenue":1143.6,"orders":1,"customers":1,"units":356},{"Quarter":"Q2","Month":"2011-04","Country":"Channel Islands","BuyerType":"Repeat","revenue":293.0,"orders":1,"customers":1,"units":97},{"Quarter":"Q2","Month":"2011-04","Country":"EIRE","BuyerType":"Repeat","revenue":7570.5,"orders":11,"customers":2,"units":4135},{"Quarter":"Q2","Month":"2011-04","Country":"European Community","BuyerType":"Repeat","revenue":191.4,"orders":1,"customers":1,"units":34},{"Quarter":"Q2","Month":"2011-04","Country":"Finland","BuyerType":"Repeat","revenue":1688.92,"orders":4,"customers":4,"units":818},{"Quarter":"Q2","Month":"2011-04","Country":"France","BuyerType":"One-Time","revenue":234.04,"orders":2,"customers":2,"units":107},{"Quarter":"Q2","Month":"2011-04","Country":"France","BuyerType":"Repeat","revenue":5295.57,"orders":12,"customers":12,"units":2180},{"Quarter":"Q2","Month":"2011-04","Country":"Germany","BuyerType":"One-Time","revenue":595.8,"orders":2,"customers":2,"units":307},{"Quarter":"Q2","Month":"2011-04","Country":"Germany","BuyerType":"Repeat","revenue":11719.74,"orders":21,"customers":17,"units":5457},{"Quarter":"Q2","Month":"2011-04","Country":"Greece","BuyerType":"Repeat","revenue":609.74,"orders":1,"customers":1,"units":262},{"Quarter":"Q2","Month":"2011-04","Country":"Hong Kong","BuyerType":"Repeat","revenue":1539.64,"orders":1,"customers":1,"units":732},{"Quarter":"Q2","Month":"2011-04","Country":"Iceland","BuyerType":"Repeat","revenue":636.25,"orders":1,"customers":1,"units":483},{"Quarter":"Q2","Month":"2011-04","Country":"Israel","BuyerType":"Repeat","revenue":110.0,"orders":1,"customers":1,"units":30},{"Quarter":"Q2","Month":"2011-04","Country":"Italy","BuyerType":"Repeat","revenue":737.83,"orders":2,"customers":2,"units":653},{"Quarter":"Q2","Month":"2011-04","Country":"Japan","BuyerType":"Repeat","revenue":6548.5,"orders":2,"customers":2,"units":8058},{"Quarter":"Q2","Month":"2011-04","Country":"Netherlands","BuyerType":"Repeat","revenue":2976.56,"orders":3,"customers":1,"units":1768},{"Quarter":"Q2","Month":"2011-04","Country":"Poland","BuyerType":"Repeat","revenue":705.84,"orders":1,"customers":1,"units":432},{"Quarter":"Q2","Month":"2011-04","Country":"Portugal","BuyerType":"Repeat","revenue":1687.75,"orders":2,"customers":2,"units":951},{"Quarter":"Q2","Month":"2011-04","Country":"Singapore","BuyerType":"Repeat","revenue":8209.58,"orders":3,"customers":1,"units":1389},{"Quarter":"Q2","Month":"2011-04","Country":"Spain","BuyerType":"One-Time","revenue":1079.4,"orders":1,"customers":1,"units":530},{"Quarter":"Q2","Month":"2011-04","Country":"Spain","BuyerType":"Repeat","revenue":706.25,"orders":2,"customers":2,"units":423},{"Quarter":"Q2","Month":"2011-04","Country":"Sweden","BuyerType":"One-Time","revenue":486.1,"orders":1,"customers":1,"units":201},{"Quarter":"Q2","Month":"2011-04","Country":"Sweden","BuyerType":"Repeat","revenue":323.0,"orders":1,"customers":1,"units":109},{"Quarter":"Q2","Month":"2011-04","Country":"Switzerland","BuyerType":"Repeat","revenue":2076.94,"orders":4,"customers":2,"units":886},{"Quarter":"Q2","Month":"2011-04","Country":"USA","BuyerType":"One-Time","revenue":383.95,"orders":1,"customers":1,"units":137},{"Quarter":"Q2","Month":"2011-04","Country":"United Kingdom","BuyerType":"One-Time","revenue":24398.58,"orders":91,"customers":91,"units":14001},{"Quarter":"Q2","Month":"2011-04","Country":"United Kingdom","BuyerType":"Repeat","revenue":451279.05,"orders":1062,"customers":694,"units":261416},{"Quarter":"Q2","Month":"2011-04","Country":"Unspecified","BuyerType":"Repeat","revenue":299.1,"orders":1,"customers":1,"units":282},{"Quarter":"Q2","Month":"2011-05","Country":"Australia","BuyerType":"Repeat","revenue":13638.41,"orders":4,"customers":2,"units":8999},{"Quarter":"Q2","Month":"2011-05","Country":"Austria","BuyerType":"Repeat","revenue":1249.43,"orders":2,"customers":2,"units":476},{"Quarter":"Q2","Month":"2011-05","Country":"Bahrain","BuyerType":"One-Time","revenue":548.4,"orders":2,"customers":2,"units":260},{"Quarter":"Q2","Month":"2011-05","Country":"Belgium","BuyerType":"Repeat","revenue":2732.4,"orders":9,"customers":7,"units":1829},{"Quarter":"Q2","Month":"2011-05","Country":"Canada","BuyerType":"One-Time","revenue":534.24,"orders":1,"customers":1,"units":504},{"Quarter":"Q2","Month":"2011-05","Country":"Channel Islands","BuyerType":"Repeat","revenue":1207.24,"orders":2,"customers":2,"units":224},{"Quarter":"Q2","Month":"2011-05","Country":"Denmark","BuyerType":"Repeat","revenue":515.7,"orders":1,"customers":1,"units":368},{"Quarter":"Q2","Month":"2011-05","Country":"EIRE","BuyerType":"Repeat","revenue":18003.72,"orders":22,"customers":4,"units":8016},{"Quarter":"Q2","Month":"2011-05","Country":"France","BuyerType":"One-Time","revenue":389.01,"orders":1,"customers":1,"units":106},{"Quarter":"Q2","Month":"2011-05","Country":"France","BuyerType":"Repeat","revenue":17217.47,"orders":38,"customers":27,"units":9678},{"Quarter":"Q2","Month":"2011-05","Country":"Germany","BuyerType":"One-Time","revenue":582.73,"orders":1,"customers":1,"units":258},{"Quarter":"Q2","Month":"2011-05","Country":"Germany","BuyerType":"Repeat","revenue":25151.97,"orders":41,"customers":26,"units":12729},{"Quarter":"Q2","Month":"2011-05","Country":"Hong Kong","BuyerType":"Repeat","revenue":1966.16,"orders":1,"customers":1,"units":1262},{"Quarter":"Q2","Month":"2011-05","Country":"Italy","BuyerType":"Repeat","revenue":587.45,"orders":1,"customers":1,"units":267},{"Quarter":"Q2","Month":"2011-05","Country":"Japan","BuyerType":"One-Time","revenue":1351.45,"orders":1,"customers":1,"units":743},{"Quarter":"Q2","Month":"2011-05","Country":"Netherlands","BuyerType":"One-Time","revenue":324.92,"orders":1,"customers":1,"units":166},{"Quarter":"Q2","Month":"2011-05","Country":"Netherlands","BuyerType":"Repeat","revenue":28860.96,"orders":10,"customers":3,"units":19770},{"Quarter":"Q2","Month":"2011-05","Country":"Poland","BuyerType":"Repeat","revenue":1522.37,"orders":3,"customers":3,"units":616},{"Quarter":"Q2","Month":"2011-05","Country":"Portugal","BuyerType":"Repeat","revenue":4202.23,"orders":5,"customers":1,"units":315},{"Quarter":"Q2","Month":"2011-05","Country":"Spain","BuyerType":"Repeat","revenue":3257.6,"orders":4,"customers":3,"units":1468},{"Quarter":"Q2","Month":"2011-05","Country":"Sweden","BuyerType":"Repeat","revenue":2681.98,"orders":3,"customers":2,"units":2833},{"Quarter":"Q2","Month":"2011-05","Country":"Switzerland","BuyerType":"Repeat","revenue":3610.01,"orders":3,"customers":3,"units":2249},{"Quarter":"Q2","Month":"2011-05","Country":"United Kingdom","BuyerType":"One-Time","revenue":29284.29,"orders":80,"customers":80,"units":18694},{"Quarter":"Q2","Month":"2011-05","Country":"United Kingdom","BuyerType":"Repeat","revenue":608820.6,"orders":1443,"customers":883,"units":302368},{"Quarter":"Q2","Month":"2011-05","Country":"Unspecified","BuyerType":"Repeat","revenue":1055.87,"orders":2,"customers":2,"units":803},{"Quarter":"Q2","Month":"2011-06","Country":"Australia","BuyerType":"Repeat","revenue":25187.77,"orders":4,"customers":2,"units":15981},{"Quarter":"Q2","Month":"2011-06","Country":"Belgium","BuyerType":"Repeat","revenue":4274.82,"orders":11,"customers":11,"units":2245},{"Quarter":"Q2","Month":"2011-06","Country":"Canada","BuyerType":"Repeat","revenue":1171.46,"orders":1,"customers":1,"units":1092},{"Quarter":"Q2","Month":"2011-06","Country":"Channel Islands","BuyerType":"Repeat","revenue":2060.03,"orders":1,"customers":1,"units":836},{"Quarter":"Q2","Month":"2011-06","Country":"Cyprus","BuyerType":"Repeat","revenue":1109.32,"orders":1,"customers":1,"units":356},{"Quarter":"Q2","Month":"2011-06","Country":"Denmark","BuyerType":"Repeat","revenue":3261.15,"orders":3,"customers":3,"units":1544},{"Quarter":"Q2","Month":"2011-06","Country":"EIRE","BuyerType":"Repeat","revenue":24863.61,"orders":28,"customers":3,"units":12905},{"Quarter":"Q2","Month":"2011-06","Country":"European Community","BuyerType":"Repeat","revenue":432.05,"orders":2,"customers":1,"units":130},{"Quarter":"Q2","Month":"2011-06","Country":"Finland","BuyerType":"Repeat","revenue":329.56,"orders":1,"customers":1,"units":157},{"Quarter":"Q2","Month":"2011-06","Country":"France","BuyerType":"One-Time","revenue":236.26,"orders":1,"customers":1,"units":111},{"Quarter":"Q2","Month":"2011-06","Country":"France","BuyerType":"Repeat","revenue":16112.15,"orders":30,"customers":25,"units":9594},{"Quarter":"Q2","Month":"2011-06","Country":"Germany","BuyerType":"Repeat","revenue":13246.35,"orders":24,"customers":21,"units":7438},{"Quarter":"Q2","Month":"2011-06","Country":"Hong Kong","BuyerType":"Repeat","revenue":633.96,"orders":1,"customers":1,"units":537},{"Quarter":"Q2","Month":"2011-06","Country":"Iceland","BuyerType":"Repeat","revenue":382.52,"orders":1,"customers":1,"units":196},{"Quarter":"Q2","Month":"2011-06","Country":"Italy","BuyerType":"Repeat","revenue":202.07,"orders":2,"customers":2,"units":55},{"Quarter":"Q2","Month":"2011-06","Country":"Japan","BuyerType":"Repeat","revenue":1607.04,"orders":1,"customers":1,"units":2256},{"Quarter":"Q2","Month":"2011-06","Country":"Malta","BuyerType":"Repeat","revenue":863.16,"orders":2,"customers":1,"units":402},{"Quarter":"Q2","Month":"2011-06","Country":"Netherlands","BuyerType":"One-Time","revenue":427.58,"orders":1,"customers":1,"units":314},{"Quarter":"Q2","Month":"2011-06","Country":"Netherlands","BuyerType":"Repeat","revenue":26430.51,"orders":10,"customers":4,"units":19430},{"Quarter":"Q2","Month":"2011-06","Country":"Norway","BuyerType":"Repeat","revenue":5886.86,"orders":4,"customers":2,"units":2009},{"Quarter":"Q2","Month":"2011-06","Country":"Poland","BuyerType":"Repeat","revenue":343.65,"orders":2,"customers":2,"units":81},{"Quarter":"Q2","Month":"2011-06","Country":"Portugal","BuyerType":"One-Time","revenue":489.31,"orders":1,"customers":1,"units":220},{"Quarter":"Q2","Month":"2011-06","Country":"Portugal","BuyerType":"Repeat","revenue":395.15,"orders":2,"customers":2,"units":201},{"Quarter":"Q2","Month":"2011-06","Country":"Spain","BuyerType":"One-Time","revenue":95.2,"orders":1,"customers":1,"units":49},{"Quarter":"Q2","Month":"2011-06","Country":"Spain","BuyerType":"Repeat","revenue":3238.01,"orders":7,"customers":7,"units":1489},{"Quarter":"Q2","Month":"2011-06","Country":"Sweden","BuyerType":"Repeat","revenue":832.0,"orders":3,"customers":3,"units":404},{"Quarter":"Q2","Month":"2011-06","Country":"Switzerland","BuyerType":"Repeat","revenue":7904.15,"orders":4,"customers":4,"units":3970},{"Quarter":"Q2","Month":"2011-06","Country":"United Kingdom","BuyerType":"One-Time","revenue":20616.21,"orders":82,"customers":82,"units":13407},{"Quarter":"Q2","Month":"2011-06","Country":"United Kingdom","BuyerType":"Repeat","revenue":597729.32,"orders":1301,"customers":808,"units":291024},{"Quarter":"Q2","Month":"2011-06","Country":"Unspecified","BuyerType":"Repeat","revenue":185.78,"orders":1,"customers":1,"units":78},{"Quarter":"Q3","Month":"2011-07","Country":"Australia","BuyerType":"Repeat","revenue":4964.38,"orders":7,"customers":3,"units":5318},{"Quarter":"Q3","Month":"2011-07","Country":"Austria","BuyerType":"One-Time","revenue":707.09,"orders":1,"customers":1,"units":473},{"Quarter":"Q3","Month":"2011-07","Country":"Austria","BuyerType":"Repeat","revenue":484.86,"orders":1,"customers":1,"units":100},{"Quarter":"Q3","Month":"2011-07","Country":"Belgium","BuyerType":"Repeat","revenue":2475.57,"orders":5,"customers":4,"units":1679},{"Quarter":"Q3","Month":"2011-07","Country":"Canada","BuyerType":"Repeat","revenue":1768.58,"orders":2,"customers":1,"units":1027},{"Quarter":"Q3","Month":"2011-07","Country":"Denmark","BuyerType":"Repeat","revenue":376.24,"orders":1,"customers":1,"units":241},{"Quarter":"Q3","Month":"2011-07","Country":"EIRE","BuyerType":"Repeat","revenue":42738.85,"orders":27,"customers":4,"units":22107},{"Quarter":"Q3","Month":"2011-07","Country":"European Community","BuyerType":"Repeat","revenue":676.8,"orders":1,"customers":1,"units":335},{"Quarter":"Q3","Month":"2011-07","Country":"Finland","BuyerType":"One-Time","revenue":1710.39,"orders":1,"customers":1,"units":857},{"Quarter":"Q3","Month":"2011-07","Country":"Finland","BuyerType":"Repeat","revenue":1286.34,"orders":2,"customers":2,"units":416},{"Quarter":"Q3","Month":"2011-07","Country":"France","BuyerType":"Repeat","revenue":10000.19,"orders":22,"customers":18,"units":5664},{"Quarter":"Q3","Month":"2011-07","Country":"Germany","BuyerType":"One-Time","revenue":917.73,"orders":2,"customers":2,"units":469},{"Quarter":"Q3","Month":"2011-07","Country":"Germany","BuyerType":"Repeat","revenue":15523.25,"orders":32,"customers":24,"units":8627},{"Quarter":"Q3","Month":"2011-07","Country":"Greece","BuyerType":"Repeat","revenue":421.24,"orders":1,"customers":1,"units":244},{"Quarter":"Q3","Month":"2011-07","Country":"Israel","BuyerType":"Repeat","revenue":1430.75,"orders":1,"customers":1,"units":633},{"Quarter":"Q3","Month":"2011-07","Country":"Italy","BuyerType":"Repeat","revenue":147.1,"orders":1,"customers":1,"units":22},{"Quarter":"Q3","Month":"2011-07","Country":"Japan","BuyerType":"Repeat","revenue":3854.4,"orders":2,"customers":2,"units":2328},{"Quarter":"Q3","Month":"2011-07","Country":"Netherlands","BuyerType":"Repeat","revenue":26.02,"orders":1,"customers":1,"units":10},{"Quarter":"Q3","Month":"2011-07","Country":"Norway","BuyerType":"Repeat","revenue":890.07,"orders":1,"customers":1,"units":586},{"Quarter":"Q3","Month":"2011-07","Country":"Poland","BuyerType":"Repeat","revenue":687.3,"orders":2,"customers":2,"units":288},{"Quarter":"Q3","Month":"2011-07","Country":"Portugal","BuyerType":"Repeat","revenue":2287.85,"orders":3,"customers":3,"units":1436},{"Quarter":"Q3","Month":"2011-07","Country":"Singapore","BuyerType":"Repeat","revenue":3949.32,"orders":1,"customers":1,"units":2160},{"Quarter":"Q3","Month":"2011-07","Country":"Spain","BuyerType":"Repeat","revenue":7620.77,"orders":9,"customers":7,"units":3435},{"Quarter":"Q3","Month":"2011-07","Country":"Sweden","BuyerType":"Repeat","revenue":6802.09,"orders":3,"customers":2,"units":6006},{"Quarter":"Q3","Month":"2011-07","Country":"Switzerland","BuyerType":"Repeat","revenue":3990.76,"orders":6,"customers":5,"units":1825},{"Quarter":"Q3","Month":"2011-07","Country":"United Kingdom","BuyerType":"One-Time","revenue":24433.72,"orders":70,"customers":70,"units":18399},{"Quarter":"Q3","Month":"2011-07","Country":"United Kingdom","BuyerType":"Repeat","revenue":576485.35,"orders":1267,"customers":790,"units":313959},{"Quarter":"Q3","Month":"2011-07","Country":"Unspecified","BuyerType":"Repeat","revenue":1419.11,"orders":4,"customers":3,"units":1049},{"Quarter":"Q3","Month":"2011-08","Country":"Australia","BuyerType":"Repeat","revenue":22489.2,"orders":2,"customers":2,"units":12570},{"Quarter":"Q3","Month":"2011-08","Country":"Austria","BuyerType":"Repeat","revenue":1516.08,"orders":2,"customers":2,"units":790},{"Quarter":"Q3","Month":"2011-08","Country":"Belgium","BuyerType":"Repeat","revenue":3554.02,"orders":9,"customers":8,"units":2069},{"Quarter":"Q3","Month":"2011-08","Country":"Canada","BuyerType":"One-Time","revenue":51.56,"orders":1,"customers":1,"units":52},{"Quarter":"Q3","Month":"2011-08","Country":"Channel Islands","BuyerType":"One-Time","revenue":1432.0,"orders":1,"customers":1,"units":800},{"Quarter":"Q3","Month":"2011-08","Country":"Channel Islands","BuyerType":"Repeat","revenue":3454.88,"orders":4,"customers":3,"units":1203},{"Quarter":"Q3","Month":"2011-08","Country":"Denmark","BuyerType":"Repeat","revenue":213.15,"orders":1,"customers":1,"units":338},{"Quarter":"Q3","Month":"2011-08","Country":"EIRE","BuyerType":"Repeat","revenue":18344.2,"orders":19,"customers":3,"units":10072},{"Quarter":"Q3","Month":"2011-08","Country":"Finland","BuyerType":"Repeat","revenue":1376.5,"orders":3,"customers":2,"units":693},{"Quarter":"Q3","Month":"2011-08","Country":"France","BuyerType":"One-Time","revenue":1065.3,"orders":2,"customers":2,"units":695},{"Quarter":"Q3","Month":"2011-08","Country":"France","BuyerType":"Repeat","revenue":12745.66,"orders":26,"customers":20,"units":7263},{"Quarter":"Q3","Month":"2011-08","Country":"Germany","BuyerType":"One-Time","revenue":1567.09,"orders":2,"customers":2,"units":976},{"Quarter":"Q3","Month":"2011-08","Country":"Germany","BuyerType":"Repeat","revenue":17653.68,"orders":37,"customers":27,"units":8665},{"Quarter":"Q3","Month":"2011-08","Country":"Hong Kong","BuyerType":"Repeat","revenue":2813.95,"orders":2,"customers":1,"units":736},{"Quarter":"Q3","Month":"2011-08","Country":"Iceland","BuyerType":"Repeat","revenue":584.91,"orders":1,"customers":1,"units":277},{"Quarter":"Q3","Month":"2011-08","Country":"Israel","BuyerType":"One-Time","revenue":4873.81,"orders":1,"customers":1,"units":3028},{"Quarter":"Q3","Month":"2011-08","Country":"Italy","BuyerType":"Repeat","revenue":1990.95,"orders":4,"customers":3,"units":1147},{"Quarter":"Q3","Month":"2011-08","Country":"Malta","BuyerType":"One-Time","revenue":905.5,"orders":1,"customers":1,"units":303},{"Quarter":"Q3","Month":"2011-08","Country":"Malta","BuyerType":"Repeat","revenue":213.5,"orders":1,"customers":1,"units":79},{"Quarter":"Q3","Month":"2011-08","Country":"Netherlands","BuyerType":"Repeat","revenue":40327.81,"orders":7,"customers":1,"units":29300},{"Quarter":"Q3","Month":"2011-08","Country":"Norway","BuyerType":"Repeat","revenue":2025.81,"orders":2,"customers":2,"units":636},{"Quarter":"Q3","Month":"2011-08","Country":"Poland","BuyerType":"One-Time","revenue":401.8,"orders":2,"customers":2,"units":186},{"Quarter":"Q3","Month":"2011-08","Country":"Portugal","BuyerType":"Repeat","revenue":1221.4,"orders":1,"customers":1,"units":1026},{"Quarter":"Q3","Month":"2011-08","Country":"Spain","BuyerType":"Repeat","revenue":3342.41,"orders":10,"customers":6,"units":1598},{"Quarter":"Q3","Month":"2011-08","Country":"Sweden","BuyerType":"One-Time","revenue":529.26,"orders":2,"customers":2,"units":264},{"Quarter":"Q3","Month":"2011-08","Country":"Sweden","BuyerType":"Repeat","revenue":861.1,"orders":3,"customers":2,"units":1045},{"Quarter":"Q3","Month":"2011-08","Country":"Switzerland","BuyerType":"One-Time","revenue":4677.2,"orders":2,"customers":2,"units":2936},{"Quarter":"Q3","Month":"2011-08","Country":"Switzerland","BuyerType":"Repeat","revenue":292.69,"orders":1,"customers":1,"units":62},{"Quarter":"Q3","Month":"2011-08","Country":"United Kingdom","BuyerType":"One-Time","revenue":22248.87,"orders":63,"customers":63,"units":12886},{"Quarter":"Q3","Month":"2011-08","Country":"United Kingdom","BuyerType":"Repeat","revenue":584536.06,"orders":1147,"customers":772,"units":319140},{"Quarter":"Q3","Month":"2011-08","Country":"Unspecified","BuyerType":"Repeat","revenue":531.03,"orders":2,"customers":2,"units":185},{"Quarter":"Q3","Month":"2011-09","Country":"Australia","BuyerType":"Repeat","revenue":5106.73,"orders":8,"customers":6,"units":4079},{"Quarter":"Q3","Month":"2011-09","Country":"Belgium","BuyerType":"One-Time","revenue":549.84,"orders":1,"customers":1,"units":353},{"Quarter":"Q3","Month":"2011-09","Country":"Belgium","BuyerType":"Repeat","revenue":3658.18,"orders":6,"customers":6,"units":1616},{"Quarter":"Q3","Month":"2011-09","Country":"Channel Islands","BuyerType":"Repeat","revenue":1323.75,"orders":2,"customers":2,"units":764},{"Quarter":"Q3","Month":"2011-09","Country":"Cyprus","BuyerType":"Repeat","revenue":196.35,"orders":1,"customers":1,"units":33},{"Quarter":"Q3","Month":"2011-09","Country":"Denmark","BuyerType":"Repeat","revenue":4570.16,"orders":3,"customers":3,"units":1608},{"Quarter":"Q3","Month":"2011-09","Country":"EIRE","BuyerType":"Repeat","revenue":42923.7,"orders":38,"customers":3,"units":22983},{"Quarter":"Q3","Month":"2011-09","Country":"Finland","BuyerType":"Repeat","revenue":1105.45,"orders":4,"customers":4,"units":515},{"Quarter":"Q3","Month":"2011-09","Country":"France","BuyerType":"One-Time","revenue":678.67,"orders":2,"customers":2,"units":488},{"Quarter":"Q3","Month":"2011-09","Country":"France","BuyerType":"Repeat","revenue":22749.37,"orders":43,"customers":34,"units":12514},{"Quarter":"Q3","Month":"2011-09","Country":"Germany","BuyerType":"One-Time","revenue":2382.34,"orders":4,"customers":4,"units":1927},{"Quarter":"Q3","Month":"2011-09","Country":"Germany","BuyerType":"Repeat","revenue":15697.13,"orders":37,"customers":27,"units":9226},{"Quarter":"Q3","Month":"2011-09","Country":"Hong Kong","BuyerType":"Repeat","revenue":2653.95,"orders":1,"customers":1,"units":1},{"Quarter":"Q3","Month":"2011-09","Country":"Israel","BuyerType":"Repeat","revenue":423.73,"orders":1,"customers":1,"units":233},{"Quarter":"Q3","Month":"2011-09","Country":"Italy","BuyerType":"Repeat","revenue":279.8,"orders":1,"customers":1,"units":48},{"Quarter":"Q3","Month":"2011-09","Country":"Japan","BuyerType":"One-Time","revenue":112.08,"orders":1,"customers":1,"units":144},{"Quarter":"Q3","Month":"2011-09","Country":"Netherlands","BuyerType":"Repeat","revenue":26937.26,"orders":7,"customers":2,"units":17309},{"Quarter":"Q3","Month":"2011-09","Country":"Norway","BuyerType":"One-Time","revenue":4875.79,"orders":2,"customers":2,"units":2473},{"Quarter":"Q3","Month":"2011-09","Country":"Norway","BuyerType":"Repeat","revenue":3803.15,"orders":4,"customers":3,"units":2182},{"Quarter":"Q3","Month":"2011-09","Country":"Poland","BuyerType":"Repeat","revenue":529.25,"orders":2,"customers":2,"units":253},{"Quarter":"Q3","Month":"2011-09","Country":"Portugal","BuyerType":"One-Time","revenue":777.2,"orders":1,"customers":1,"units":496},{"Quarter":"Q3","Month":"2011-09","Country":"Portugal","BuyerType":"Repeat","revenue":656.02,"orders":2,"customers":2,"units":403},{"Quarter":"Q3","Month":"2011-09","Country":"Spain","BuyerType":"One-Time","revenue":964.83,"orders":1,"customers":1,"units":569},{"Quarter":"Q3","Month":"2011-09","Country":"Spain","BuyerType":"Repeat","revenue":4224.41,"orders":7,"customers":5,"units":2114},{"Quarter":"Q3","Month":"2011-09","Country":"Sweden","BuyerType":"Repeat","revenue":4575.21,"orders":3,"customers":3,"units":4344},{"Quarter":"Q3","Month":"2011-09","Country":"Switzerland","BuyerType":"Repeat","revenue":8284.86,"orders":7,"customers":5,"units":4255},{"Quarter":"Q3","Month":"2011-09","Country":"United Arab Emirates","BuyerType":"Repeat","revenue":1013.04,"orders":2,"customers":1,"units":486},{"Quarter":"Q3","Month":"2011-09","Country":"United Kingdom","BuyerType":"One-Time","revenue":66629.19,"orders":144,"customers":144,"units":47225},{"Quarter":"Q3","Month":"2011-09","Country":"United Kingdom","BuyerType":"Repeat","revenue":828469.45,"orders":1502,"customers":1003,"units":430675},{"Quarter":"Q3","Month":"2011-09","Country":"Unspecified","BuyerType":"Repeat","revenue":284.3,"orders":1,"customers":1,"units":257},{"Quarter":"Q4","Month":"2010-12","Country":"Australia","BuyerType":"Repeat","revenue":965.35,"orders":3,"customers":2,"units":457},{"Quarter":"Q4","Month":"2010-12","Country":"Austria","BuyerType":"Repeat","revenue":277.2,"orders":1,"customers":1,"units":51},{"Quarter":"Q4","Month":"2010-12","Country":"Bahrain","BuyerType":"Repeat","revenue":205.74,"orders":1,"customers":1,"units":54},{"Quarter":"Q4","Month":"2010-12","Country":"Belgium","BuyerType":"Repeat","revenue":1809.91,"orders":5,"customers":4,"units":1755},{"Quarter":"Q4","Month":"2010-12","Country":"Channel Islands","BuyerType":"One-Time","revenue":363.53,"orders":1,"customers":1,"units":80},{"Quarter":"Q4","Month":"2010-12","Country":"Cyprus","BuyerType":"Repeat","revenue":1587.07,"orders":1,"customers":1,"units":916},{"Quarter":"Q4","Month":"2010-12","Country":"Denmark","BuyerType":"Repeat","revenue":1281.5,"orders":1,"customers":1,"units":454},{"Quarter":"Q4","Month":"2010-12","Country":"EIRE","BuyerType":"Repeat","revenue":10033.26,"orders":17,"customers":4,"units":5770},{"Quarter":"Q4","Month":"2010-12","Country":"Finland","BuyerType":"Repeat","revenue":892.8,"orders":1,"customers":1,"units":1254},{"Quarter":"Q4","Month":"2010-12","Country":"France","BuyerType":"One-Time","revenue":373.09,"orders":3,"customers":3,"units":316},{"Quarter":"Q4","Month":"2010-12","Country":"France","BuyerType":"Repeat","revenue":9243.22,"orders":18,"customers":12,"units":4673},{"Quarter":"Q4","Month":"2010-12","Country":"Germany","BuyerType":"One-Time","revenue":155.35,"orders":1,"customers":1,"units":148},{"Quarter":"Q4","Month":"2010-12","Country":"Germany","BuyerType":"Repeat","revenue":15050.39,"orders":29,"customers":17,"units":6717},{"Quarter":"Q4","Month":"2010-12","Country":"Iceland","BuyerType":"Repeat","revenue":711.79,"orders":1,"customers":1,"units":319},{"Quarter":"Q4","Month":"2010-12","Country":"Italy","BuyerType":"One-Time","revenue":811.5,"orders":2,"customers":2,"units":295},{"Quarter":"Q4","Month":"2010-12","Country":"Japan","BuyerType":"Repeat","revenue":7705.07,"orders":3,"customers":3,"units":4093},{"Quarter":"Q4","Month":"2010-12","Country":"Lithuania","BuyerType":"Repeat","revenue":1661.06,"orders":4,"customers":1,"units":652},{"Quarter":"Q4","Month":"2010-12","Country":"Netherlands","BuyerType":"One-Time","revenue":192.6,"orders":1,"customers":1,"units":97},{"Quarter":"Q4","Month":"2010-12","Country":"Netherlands","BuyerType":"Repeat","revenue":8591.88,"orders":2,"customers":1,"units":6714},{"Quarter":"Q4","Month":"2010-12","Country":"Norway","BuyerType":"Repeat","revenue":3787.12,"orders":2,"customers":1,"units":3582},{"Quarter":"Q4","Month":"2010-12","Country":"Poland","BuyerType":"Repeat","revenue":248.16,"orders":1,"customers":1,"units":140},{"Quarter":"Q4","Month":"2010-12","Country":"Portugal","BuyerType":"One-Time","revenue":565.98,"orders":2,"customers":2,"units":249},{"Quarter":"Q4","Month":"2010-12","Country":"Portugal","BuyerType":"Repeat","revenue":1873.99,"orders":4,"customers":4,"units":735},{"Quarter":"Q4","Month":"2010-12","Country":"Spain","BuyerType":"One-Time","revenue":168.0,"orders":1,"customers":1,"units":100},{"Quarter":"Q4","Month":"2010-12","Country":"Spain","BuyerType":"Repeat","revenue":1675.73,"orders":3,"customers":3,"units":767},{"Quarter":"Q4","Month":"2010-12","Country":"Sweden","BuyerType":"Repeat","revenue":3834.3,"orders":2,"customers":1,"units":3954},{"Quarter":"Q4","Month":"2010-12","Country":"Switzerland","BuyerType":"Repeat","revenue":1304.92,"orders":2,"customers":2,"units":714},{"Quarter":"Q4","Month":"2010-12","Country":"United Kingdom","BuyerType":"One-Time","revenue":26527.28,"orders":100,"customers":100,"units":17035},{"Quarter":"Q4","Month":"2010-12","Country":"United Kingdom","BuyerType":"Repeat","revenue":719554.94,"orders":1347,"customers":716,"units":295928},{"Quarter":"Q4","Month":"2011-10","Country":"Australia","BuyerType":"Repeat","revenue":17150.53,"orders":4,"customers":2,"units":7401},{"Quarter":"Q4","Month":"2011-10","Country":"Austria","BuyerType":"Repeat","revenue":1043.78,"orders":1,"customers":1,"units":491},{"Quarter":"Q4","Month":"2011-10","Country":"Belgium","BuyerType":"Repeat","revenue":5685.38,"orders":11,"customers":9,"units":3170},{"Quarter":"Q4","Month":"2011-10","Country":"Channel Islands","BuyerType":"Repeat","revenue":2623.32,"orders":5,"customers":2,"units":1407},{"Quarter":"Q4","Month":"2011-10","Country":"Cyprus","BuyerType":"One-Time","revenue":600.39,"orders":1,"customers":1,"units":345},{"Quarter":"Q4","Month":"2011-10","Country":"Cyprus","BuyerType":"Repeat","revenue":3749.93,"orders":3,"customers":3,"units":1057},{"Quarter":"Q4","Month":"2011-10","Country":"Czech Republic","BuyerType":"Repeat","revenue":277.48,"orders":1,"customers":1,"units":325},{"Quarter":"Q4","Month":"2011-10","Country":"Denmark","BuyerType":"One-Time","revenue":427.7,"orders":1,"customers":1,"units":96},{"Quarter":"Q4","Month":"2011-10","Country":"Denmark","BuyerType":"Repeat","revenue":1063.06,"orders":2,"customers":2,"units":773},{"Quarter":"Q4","Month":"2011-10","Country":"EIRE","BuyerType":"Repeat","revenue":24302.92,"orders":31,"customers":2,"units":15900},{"Quarter":"Q4","Month":"2011-10","Country":"Finland","BuyerType":"One-Time","revenue":1475.53,"orders":3,"customers":3,"units":684},{"Quarter":"Q4","Month":"2011-10","Country":"Finland","BuyerType":"Repeat","revenue":1346.59,"orders":3,"customers":2,"units":431},{"Quarter":"Q4","Month":"2011-10","Country":"France","BuyerType":"One-Time","revenue":580.72,"orders":2,"customers":2,"units":504},{"Quarter":"Q4","Month":"2011-10","Country":"France","BuyerType":"Repeat","revenue":32890.33,"orders":33,"customers":25,"units":13297},{"Quarter":"Q4","Month":"2011-10","Country":"Germany","BuyerType":"One-Time","revenue":1251.93,"orders":3,"customers":3,"units":871},{"Quarter":"Q4","Month":"2011-10","Country":"Germany","BuyerType":"Repeat","revenue":30376.49,"orders":55,"customers":35,"units":16861},{"Quarter":"Q4","Month":"2011-10","Country":"Hong Kong","BuyerType":"Repeat","revenue":734.52,"orders":2,"customers":1,"units":382},{"Quarter":"Q4","Month":"2011-10","Country":"Iceland","BuyerType":"Repeat","revenue":1294.32,"orders":1,"customers":1,"units":676},{"Quarter":"Q4","Month":"2011-10","Country":"Israel","BuyerType":"Repeat","revenue":132.18,"orders":2,"customers":1,"units":96},{"Quarter":"Q4","Month":"2011-10","Country":"Italy","BuyerType":"One-Time","revenue":1193.32,"orders":1,"customers":1,"units":846},{"Quarter":"Q4","Month":"2011-10","Country":"Italy","BuyerType":"Repeat","revenue":2296.37,"orders":6,"customers":4,"units":751},{"Quarter":"Q4","Month":"2011-10","Country":"Japan","BuyerType":"One-Time","revenue":229.64,"orders":1,"customers":1,"units":164},{"Quarter":"Q4","Month":"2011-10","Country":"Japan","BuyerType":"Repeat","revenue":1718.4,"orders":1,"customers":1,"units":960},{"Quarter":"Q4","Month":"2011-10","Country":"Netherlands","BuyerType":"One-Time","revenue":91.85,"orders":1,"customers":1,"units":4},{"Quarter":"Q4","Month":"2011-10","Country":"Netherlands","BuyerType":"Repeat","revenue":40616.8,"orders":14,"customers":3,"units":27226},{"Quarter":"Q4","Month":"2011-10","Country":"Norway","BuyerType":"One-Time","revenue":256.4,"orders":1,"customers":1,"units":117},{"Quarter":"Q4","Month":"2011-10","Country":"Norway","BuyerType":"Repeat","revenue":3430.83,"orders":6,"customers":4,"units":1575},{"Quarter":"Q4","Month":"2011-10","Country":"Portugal","BuyerType":"One-Time","revenue":892.47,"orders":1,"customers":1,"units":556},{"Quarter":"Q4","Month":"2011-10","Country":"Portugal","BuyerType":"Repeat","revenue":5291.75,"orders":9,"customers":5,"units":2723},{"Quarter":"Q4","Month":"2011-10","Country":"RSA","BuyerType":"One-Time","revenue":1002.31,"orders":1,"customers":1,"units":351},{"Quarter":"Q4","Month":"2011-10","Country":"Singapore","BuyerType":"Repeat","revenue":7067.32,"orders":2,"customers":1,"units":601},{"Quarter":"Q4","Month":"2011-10","Country":"Spain","BuyerType":"One-Time","revenue":3977.79,"orders":2,"customers":2,"units":1249},{"Quarter":"Q4","Month":"2011-10","Country":"Spain","BuyerType":"Repeat","revenue":4659.15,"orders":6,"customers":5,"units":3103},{"Quarter":"Q4","Month":"2011-10","Country":"Sweden","BuyerType":"Repeat","revenue":5766.16,"orders":3,"customers":2,"units":6151},{"Quarter":"Q4","Month":"2011-10","Country":"Switzerland","BuyerType":"One-Time","revenue":1635.66,"orders":1,"customers":1,"units":1394},{"Quarter":"Q4","Month":"2011-10","Country":"Switzerland","BuyerType":"Repeat","revenue":6415.07,"orders":7,"customers":5,"units":3463},{"Quarter":"Q4","Month":"2011-10","Country":"USA","BuyerType":"One-Time","revenue":1579.51,"orders":1,"customers":1,"units":1228},{"Quarter":"Q4","Month":"2011-10","Country":"USA","BuyerType":"Repeat","revenue":731.69,"orders":1,"customers":1,"units":489},{"Quarter":"Q4","Month":"2011-10","Country":"United Kingdom","BuyerType":"One-Time","revenue":76469.24,"orders":214,"customers":214,"units":45902},{"Quarter":"Q4","Month":"2011-10","Country":"United Kingdom","BuyerType":"Repeat","revenue":858934.9,"orders":1597,"customers":1017,"units":457409},{"Quarter":"Q4","Month":"2011-11","Country":"Australia","BuyerType":"Repeat","revenue":7242.72,"orders":6,"customers":3,"units":4098},{"Quarter":"Q4","Month":"2011-11","Country":"Austria","BuyerType":"One-Time","revenue":742.93,"orders":1,"customers":1,"units":342},{"Quarter":"Q4","Month":"2011-11","Country":"Austria","BuyerType":"Repeat","revenue":586.85,"orders":1,"customers":1,"units":375},{"Quarter":"Q4","Month":"2011-11","Country":"Belgium","BuyerType":"Repeat","revenue":6315.76,"orders":11,"customers":8,"units":2560},{"Quarter":"Q4","Month":"2011-11","Country":"Channel Islands","BuyerType":"Repeat","revenue":1514.77,"orders":3,"customers":2,"units":716},{"Quarter":"Q4","Month":"2011-11","Country":"Cyprus","BuyerType":"One-Time","revenue":439.66,"orders":1,"customers":1,"units":293},{"Quarter":"Q4","Month":"2011-11","Country":"Denmark","BuyerType":"Repeat","revenue":2699.57,"orders":2,"customers":2,"units":1537},{"Quarter":"Q4","Month":"2011-11","Country":"EIRE","BuyerType":"Repeat","revenue":30713.43,"orders":42,"customers":3,"units":16655},{"Quarter":"Q4","Month":"2011-11","Country":"Finland","BuyerType":"Repeat","revenue":3070.24,"orders":8,"customers":5,"units":1087},{"Quarter":"Q4","Month":"2011-11","Country":"France","BuyerType":"One-Time","revenue":1499.99,"orders":5,"customers":5,"units":855},{"Quarter":"Q4","Month":"2011-11","Country":"France","BuyerType":"Repeat","revenue":30196.38,"orders":59,"customers":35,"units":17003},{"Quarter":"Q4","Month":"2011-11","Country":"Germany","BuyerType":"One-Time","revenue":2296.67,"orders":5,"customers":5,"units":866},{"Quarter":"Q4","Month":"2011-11","Country":"Germany","BuyerType":"Repeat","revenue":25671.01,"orders":63,"customers":39,"units":12569},{"Quarter":"Q4","Month":"2011-11","Country":"Hong Kong","BuyerType":"Repeat","revenue":326.1,"orders":1,"customers":1,"units":1},{"Quarter":"Q4","Month":"2011-11","Country":"Italy","BuyerType":"One-Time","revenue":2131.8,"orders":3,"customers":3,"units":806},{"Quarter":"Q4","Month":"2011-11","Country":"Italy","BuyerType":"Repeat","revenue":2439.28,"orders":6,"customers":6,"units":1257},{"Quarter":"Q4","Month":"2011-11","Country":"Japan","BuyerType":"Repeat","revenue":8460.08,"orders":2,"customers":2,"units":4250},{"Quarter":"Q4","Month":"2011-11","Country":"Malta","BuyerType":"Repeat","revenue":743.43,"orders":1,"customers":1,"units":186},{"Quarter":"Q4","Month":"2011-11","Country":"Netherlands","BuyerType":"Repeat","revenue":25874.01,"orders":15,"customers":4,"units":18663},{"Quarter":"Q4","Month":"2011-11","Country":"Norway","BuyerType":"Repeat","revenue":6527.5,"orders":5,"customers":5,"units":3406},{"Quarter":"Q4","Month":"2011-11","Country":"Poland","BuyerType":"Repeat","revenue":1361.23,"orders":2,"customers":2,"units":941},{"Quarter":"Q4","Month":"2011-11","Country":"Portugal","BuyerType":"One-Time","revenue":430.48,"orders":1,"customers":1,"units":68},{"Quarter":"Q4","Month":"2011-11","Country":"Portugal","BuyerType":"Repeat","revenue":2172.82,"orders":9,"customers":6,"units":1005},{"Quarter":"Q4","Month":"2011-11","Country":"Spain","BuyerType":"One-Time","revenue":870.05,"orders":3,"customers":3,"units":389},{"Quarter":"Q4","Month":"2011-11","Country":"Spain","BuyerType":"Repeat","revenue":7799.01,"orders":11,"customers":9,"units":3116},{"Quarter":"Q4","Month":"2011-11","Country":"Sweden","BuyerType":"One-Time","revenue":671.69,"orders":1,"customers":1,"units":577},{"Quarter":"Q4","Month":"2011-11","Country":"Sweden","BuyerType":"Repeat","revenue":2050.54,"orders":4,"customers":4,"units":1396},{"Quarter":"Q4","Month":"2011-11","Country":"Switzerland","BuyerType":"One-Time","revenue":6207.67,"orders":1,"customers":1,"units":2708},{"Quarter":"Q4","Month":"2011-11","Country":"Switzerland","BuyerType":"Repeat","revenue":1911.29,"orders":5,"customers":3,"units":1069},{"Quarter":"Q4","Month":"2011-11","Country":"United Kingdom","BuyerType":"One-Time","revenue":65004.57,"orders":217,"customers":217,"units":44617},{"Quarter":"Q4","Month":"2011-11","Country":"United Kingdom","BuyerType":"Repeat","revenue":1254929.5,"orders":2273,"customers":1289,"units":607325},{"Quarter":"Q4","Month":"2011-11","Country":"Unspecified","BuyerType":"Repeat","revenue":965.75,"orders":2,"customers":1,"units":641},{"Quarter":"Q4","Month":"2011-12","Country":"Austria","BuyerType":"Repeat","revenue":683.2,"orders":1,"customers":1,"units":148},{"Quarter":"Q4","Month":"2011-12","Country":"Belgium","BuyerType":"Repeat","revenue":1417.73,"orders":4,"customers":4,"units":1101},{"Quarter":"Q4","Month":"2011-12","Country":"Channel Islands","BuyerType":"Repeat","revenue":198.4,"orders":1,"customers":1,"units":60},{"Quarter":"Q4","Month":"2011-12","Country":"Denmark","BuyerType":"One-Time","revenue":168.9,"orders":1,"customers":1,"units":173},{"Quarter":"Q4","Month":"2011-12","Country":"EIRE","BuyerType":"Repeat","revenue":7340.89,"orders":10,"customers":2,"units":4122},{"Quarter":"Q4","Month":"2011-12","Country":"Finland","BuyerType":"One-Time","revenue":144.0,"orders":1,"customers":1,"units":51},{"Quarter":"Q4","Month":"2011-12","Country":"Finland","BuyerType":"Repeat","revenue":1088.76,"orders":2,"customers":2,"units":299},{"Quarter":"Q4","Month":"2011-12","Country":"France","BuyerType":"One-Time","revenue":314.44,"orders":1,"customers":1,"units":254},{"Quarter":"Q4","Month":"2011-12","Country":"France","BuyerType":"Repeat","revenue":6962.48,"orders":17,"customers":16,"units":3531},{"Quarter":"Q4","Month":"2011-12","Country":"Germany","BuyerType":"One-Time","revenue":848.55,"orders":1,"customers":1,"units":508},{"Quarter":"Q4","Month":"2011-12","Country":"Germany","BuyerType":"Repeat","revenue":7135.62,"orders":16,"customers":11,"units":3498},{"Quarter":"Q4","Month":"2011-12","Country":"Greece","BuyerType":"One-Time","revenue":680.99,"orders":1,"customers":1,"units":236},{"Quarter":"Q4","Month":"2011-12","Country":"Iceland","BuyerType":"Repeat","revenue":224.82,"orders":1,"customers":1,"units":192},{"Quarter":"Q4","Month":"2011-12","Country":"Italy","BuyerType":"Repeat","revenue":200.45,"orders":1,"customers":1,"units":45},{"Quarter":"Q4","Month":"2011-12","Country":"Netherlands","BuyerType":"Repeat","revenue":11728.02,"orders":3,"customers":1,"units":7958},{"Quarter":"Q4","Month":"2011-12","Country":"Norway","BuyerType":"Repeat","revenue":2785.7,"orders":3,"customers":2,"units":2319},{"Quarter":"Q4","Month":"2011-12","Country":"Portugal","BuyerType":"Repeat","revenue":2808.19,"orders":4,"customers":4,"units":1569},{"Quarter":"Q4","Month":"2011-12","Country":"Spain","BuyerType":"One-Time","revenue":172.06,"orders":1,"customers":1,"units":182},{"Quarter":"Q4","Month":"2011-12","Country":"Spain","BuyerType":"Repeat","revenue":144.15,"orders":1,"customers":1,"units":92},{"Quarter":"Q4","Month":"2011-12","Country":"Sweden","BuyerType":"Repeat","revenue":238.0,"orders":1,"customers":1,"units":40},{"Quarter":"Q4","Month":"2011-12","Country":"USA","BuyerType":"One-Time","revenue":269.96,"orders":1,"customers":1,"units":196},{"Quarter":"Q4","Month":"2011-12","Country":"USA","BuyerType":"Repeat","revenue":615.28,"orders":1,"customers":1,"units":408},{"Quarter":"Q4","Month":"2011-12","Country":"United Kingdom","BuyerType":"One-Time","revenue":12012.86,"orders":33,"customers":33,"units":7883},{"Quarter":"Q4","Month":"2011-12","Country":"United Kingdom","BuyerType":"Repeat","revenue":579606.88,"orders":713,"customers":528,"units":278747}],"day_hour":[{"Quarter":"Q1","DayOfWeek":"Friday","Hour":8,"revenue":7570.18,"orders":22},{"Quarter":"Q1","DayOfWeek":"Friday","Hour":9,"revenue":25997.36,"orders":52},{"Quarter":"Q1","DayOfWeek":"Friday","Hour":10,"revenue":39310.72,"orders":89},{"Quarter":"Q1","DayOfWeek":"Friday","Hour":11,"revenue":44512.25,"orders":75},{"Quarter":"Q1","DayOfWeek":"Friday","Hour":12,"revenue":56900.2,"orders":94},{"Quarter":"Q1","DayOfWeek":"Friday","Hour":13,"revenue":47632.97,"orders":79},{"Quarter":"Q1","DayOfWeek":"Friday","Hour":14,"revenue":59251.79,"orders":90},{"Quarter":"Q1","DayOfWeek":"Friday","Hour":15,"revenue":17249.2,"orders":51},{"Quarter":"Q1","DayOfWeek":"Friday","Hour":16,"revenue":12605.22,"orders":18},{"Quarter":"Q1","DayOfWeek":"Friday","Hour":17,"revenue":7262.25,"orders":16},{"Quarter":"Q1","DayOfWeek":"Monday","Hour":7,"revenue":539.0,"orders":1},{"Quarter":"Q1","DayOfWeek":"Monday","Hour":8,"revenue":6265.47,"orders":16},{"Quarter":"Q1","DayOfWeek":"Monday","Hour":9,"revenue":45754.31,"orders":65},{"Quarter":"Q1","DayOfWeek":"Monday","Hour":10,"revenue":52413.0,"orders":71},{"Quarter":"Q1","DayOfWeek":"Monday","Hour":11,"revenue":33243.21,"orders":74},{"Quarter":"Q1","DayOfWeek":"Monday","Hour":12,"revenue":31954.15,"orders":87},{"Quarter":"Q1","DayOfWeek":"Monday","Hour":13,"revenue":36259.09,"orders":84},{"Quarter":"Q1","DayOfWeek":"Monday","Hour":14,"revenue":33291.27,"orders":80},{"Quarter":"Q1","DayOfWeek":"Monday","Hour":15,"revenue":35897.47,"orders":78},{"Quarter":"Q1","DayOfWeek":"Monday","Hour":16,"revenue":13532.52,"orders":37},{"Quarter":"Q1","DayOfWeek":"Monday","Hour":17,"revenue":19815.03,"orders":21},{"Quarter":"Q1","DayOfWeek":"Monday","Hour":18,"revenue":2561.09,"orders":2},{"Quarter":"Q1","DayOfWeek":"Sunday","Hour":10,"revenue":19711.9,"orders":53},{"Quarter":"Q1","DayOfWeek":"Sunday","Hour":11,"revenue":19743.32,"orders":61},{"Quarter":"Q1","DayOfWeek":"Sunday","Hour":12,"revenue":18201.91,"orders":60},{"Quarter":"Q1","DayOfWeek":"Sunday","Hour":13,"revenue":16187.32,"orders":50},{"Quarter":"Q1","DayOfWeek":"Sunday","Hour":14,"revenue":17060.33,"orders":57},{"Quarter":"Q1","DayOfWeek":"Sunday","Hour":15,"revenue":14484.87,"orders":50},{"Quarter":"Q1","DayOfWeek":"Sunday","Hour":16,"revenue":7165.03,"orders":18},{"Quarter":"Q1","DayOfWeek":"Thursday","Hour":7,"revenue":4816.49,"orders":3},{"Quarter":"Q1","DayOfWeek":"Thursday","Hour":8,"revenue":6045.6,"orders":15},{"Quarter":"Q1","DayOfWeek":"Thursday","Hour":9,"revenue":32475.11,"orders":57},{"Quarter":"Q1","DayOfWeek":"Thursday","Hour":10,"revenue":64601.7,"orders":84},{"Quarter":"Q1","DayOfWeek":"Thursday","Hour":11,"revenue":37111.86,"orders":65},{"Quarter":"Q1","DayOfWeek":"Thursday","Hour":12,"revenue":52044.62,"orders":106},{"Quarter":"Q1","DayOfWeek":"Thursday","Hour":13,"revenue":33387.78,"orders":78},{"Quarter":"Q1","DayOfWeek":"Thursday","Hour":14,"revenue":34827.02,"orders":79},{"Quarter":"Q1","DayOfWeek":"Thursday","Hour":15,"revenue":28334.34,"orders":71},{"Quarter":"Q1","DayOfWeek":"Thursday","Hour":16,"revenue":24046.92,"orders":53},{"Quarter":"Q1","DayOfWeek":"Thursday","Hour":17,"revenue":7291.89,"orders":27},{"Quarter":"Q1","DayOfWeek":"Thursday","Hour":18,"revenue":36923.77,"orders":36},{"Quarter":"Q1","DayOfWeek":"Thursday","Hour":19,"revenue":3762.1,"orders":21},{"Quarter":"Q1","DayOfWeek":"Thursday","Hour":20,"revenue":716.24,"orders":2},{"Quarter":"Q1","DayOfWeek":"Tuesday","Hour":7,"revenue":234.0,"orders":1},{"Quarter":"Q1","DayOfWeek":"Tuesday","Hour":8,"revenue":21518.7,"orders":26},{"Quarter":"Q1","DayOfWeek":"Tuesday","Hour":9,"revenue":51661.96,"orders":57},{"Quarter":"Q1","DayOfWeek":"Tuesday","Hour":10,"revenue":114222.18,"orders":76},{"Quarter":"Q1","DayOfWeek":"Tuesday","Hour":11,"revenue":53786.07,"orders":83},{"Quarter":"Q1","DayOfWeek":"Tuesday","Hour":12,"revenue":68545.62,"orders":112},{"Quarter":"Q1","DayOfWeek":"Tuesday","Hour":13,"revenue":57170.76,"orders":104},{"Quarter":"Q1","DayOfWeek":"Tuesday","Hour":14,"revenue":53162.76,"orders":87},{"Quarter":"Q1","DayOfWeek":"Tuesday","Hour":15,"revenue":40000.34,"orders":84},{"Quarter":"Q1","DayOfWeek":"Tuesday","Hour":16,"revenue":42219.23,"orders":49},{"Quarter":"Q1","DayOfWeek":"Tuesday","Hour":17,"revenue":6272.95,"orders":18},{"Quarter":"Q1","DayOfWeek":"Wednesday","Hour":7,"revenue":1042.5,"orders":2},{"Quarter":"Q1","DayOfWeek":"Wednesday","Hour":8,"revenue":7305.22,"orders":18},{"Quarter":"Q1","DayOfWeek":"Wednesday","Hour":9,"revenue":29757.88,"orders":64},{"Quarter":"Q1","DayOfWeek":"Wednesday","Hour":10,"revenue":35058.48,"orders":81},{"Quarter":"Q1","DayOfWeek":"Wednesday","Hour":11,"revenue":52294.42,"orders":90},{"Quarter":"Q1","DayOfWeek":"Wednesday","Hour":12,"revenue":60290.65,"orders":127},{"Quarter":"Q1","DayOfWeek":"Wednesday","Hour":13,"revenue":35120.79,"orders":91},{"Quarter":"Q1","DayOfWeek":"Wednesday","Hour":14,"revenue":28072.95,"orders":85},{"Quarter":"Q1","DayOfWeek":"Wednesday","Hour":15,"revenue":36959.14,"orders":71},{"Quarter":"Q1","DayOfWeek":"Wednesday","Hour":16,"revenue":21473.64,"orders":47},{"Quarter":"Q1","DayOfWeek":"Wednesday","Hour":17,"revenue":3644.32,"orders":19},{"Quarter":"Q2","DayOfWeek":"Friday","Hour":7,"revenue":1028.04,"orders":3},{"Quarter":"Q2","DayOfWeek":"Friday","Hour":8,"revenue":19332.46,"orders":34},{"Quarter":"Q2","DayOfWeek":"Friday","Hour":9,"revenue":23876.41,"orders":57},{"Quarter":"Q2","DayOfWeek":"Friday","Hour":10,"revenue":47819.75,"orders":118},{"Quarter":"Q2","DayOfWeek":"Friday","Hour":11,"revenue":26724.79,"orders":78},{"Quarter":"Q2","DayOfWeek":"Friday","Hour":12,"revenue":37081.31,"orders":88},{"Quarter":"Q2","DayOfWeek":"Friday","Hour":13,"revenue":36943.25,"orders":89},{"Quarter":"Q2","DayOfWeek":"Friday","Hour":14,"revenue":33275.68,"orders":95},{"Quarter":"Q2","DayOfWeek":"Friday","Hour":15,"revenue":72240.15,"orders":64},{"Quarter":"Q2","DayOfWeek":"Friday","Hour":16,"revenue":15037.65,"orders":37},{"Quarter":"Q2","DayOfWeek":"Friday","Hour":17,"revenue":6853.33,"orders":16},{"Quarter":"Q2","DayOfWeek":"Friday","Hour":19,"revenue":373.04,"orders":9},{"Quarter":"Q2","DayOfWeek":"Friday","Hour":20,"revenue":19.19,"orders":1},{"Quarter":"Q2","DayOfWeek":"Monday","Hour":7,"revenue":102.72,"orders":1},{"Quarter":"Q2","DayOfWeek":"Monday","Hour":8,"revenue":14436.54,"orders":22},{"Quarter":"Q2","DayOfWeek":"Monday","Hour":9,"revenue":30148.63,"orders":67},{"Quarter":"Q2","DayOfWeek":"Monday","Hour":10,"revenue":26425.62,"orders":69},{"Quarter":"Q2","DayOfWeek":"Monday","Hour":11,"revenue":23551.2,"orders":59},{"Quarter":"Q2","DayOfWeek":"Monday","Hour":12,"revenue":40552.9,"orders":109},{"Quarter":"Q2","DayOfWeek":"Monday","Hour":13,"revenue":71564.78,"orders":90},{"Quarter":"Q2","DayOfWeek":"Monday","Hour":14,"revenue":43146.09,"orders":86},{"Quarter":"Q2","DayOfWeek":"Monday","Hour":15,"revenue":31065.92,"orders":67},{"Quarter":"Q2","DayOfWeek":"Monday","Hour":16,"revenue":25537.09,"orders":54},{"Quarter":"Q2","DayOfWeek":"Monday","Hour":17,"revenue":1854.72,"orders":10},{"Quarter":"Q2","DayOfWeek":"Sunday","Hour":9,"revenue":379.2,"orders":1},{"Quarter":"Q2","DayOfWeek":"Sunday","Hour":10,"revenue":17606.31,"orders":50},{"Quarter":"Q2","DayOfWeek":"Sunday","Hour":11,"revenue":42760.84,"orders":109},{"Quarter":"Q2","DayOfWeek":"Sunday","Hour":12,"revenue":31503.28,"orders":92},{"Quarter":"Q2","DayOfWeek":"Sunday","Hour":13,"revenue":27999.04,"orders":77},{"Quarter":"Q2","DayOfWeek":"Sunday","Hour":14,"revenue":17133.8,"orders":63},{"Quarter":"Q2","DayOfWeek":"Sunday","Hour":15,"revenue":21133.36,"orders":72},{"Quarter":"Q2","DayOfWeek":"Sunday","Hour":16,"revenue":5253.39,"orders":19},{"Quarter":"Q2","DayOfWeek":"Thursday","Hour":7,"revenue":1600.22,"orders":4},{"Quarter":"Q2","DayOfWeek":"Thursday","Hour":8,"revenue":11570.56,"orders":36},{"Quarter":"Q2","DayOfWeek":"Thursday","Hour":9,"revenue":34603.24,"orders":79},{"Quarter":"Q2","DayOfWeek":"Thursday","Hour":10,"revenue":61427.77,"orders":113},{"Quarter":"Q2","DayOfWeek":"Thursday","Hour":11,"revenue":47279.69,"orders":101},{"Quarter":"Q2","DayOfWeek":"Thursday","Hour":12,"revenue":53571.09,"orders":129},{"Quarter":"Q2","DayOfWeek":"Thursday","Hour":13,"revenue":41985.48,"orders":119},{"Quarter":"Q2","DayOfWeek":"Thursday","Hour":14,"revenue":37646.54,"orders":95},{"Quarter":"Q2","DayOfWeek":"Thursday","Hour":15,"revenue":44599.54,"orders":85},{"Quarter":"Q2","DayOfWeek":"Thursday","Hour":16,"revenue":27222.99,"orders":73},{"Quarter":"Q2","DayOfWeek":"Thursday","Hour":17,"revenue":47659.61,"orders":60},{"Quarter":"Q2","DayOfWeek":"Thursday","Hour":18,"revenue":21194.58,"orders":44},{"Quarter":"Q2","DayOfWeek":"Thursday","Hour":19,"revenue":21267.76,"orders":45},{"Quarter":"Q2","DayOfWeek":"Thursday","Hour":20,"revenue":1610.69,"orders":4},{"Quarter":"Q2","DayOfWeek":"Tuesday","Hour":7,"revenue":418.45,"orders":1},{"Quarter":"Q2","DayOfWeek":"Tuesday","Hour":8,"revenue":23110.6,"orders":36},{"Quarter":"Q2","DayOfWeek":"Tuesday","Hour":9,"revenue":34065.14,"orders":70},{"Quarter":"Q2","DayOfWeek":"Tuesday","Hour":10,"revenue":56765.47,"orders":107},{"Quarter":"Q2","DayOfWeek":"Tuesday","Hour":11,"revenue":75392.65,"orders":119},{"Quarter":"Q2","DayOfWeek":"Tuesday","Hour":12,"revenue":43257.31,"orders":113},{"Quarter":"Q2","DayOfWeek":"Tuesday","Hour":13,"revenue":50818.66,"orders":117},{"Quarter":"Q2","DayOfWeek":"Tuesday","Hour":14,"revenue":36069.96,"orders":89},{"Quarter":"Q2","DayOfWeek":"Tuesday","Hour":15,"revenue":75804.83,"orders":126},{"Quarter":"Q2","DayOfWeek":"Tuesday","Hour":16,"revenue":32259.99,"orders":51},{"Quarter":"Q2","DayOfWeek":"Tuesday","Hour":17,"revenue":19895.7,"orders":26},{"Quarter":"Q2","DayOfWeek":"Wednesday","Hour":7,"revenue":2300.96,"orders":3},{"Quarter":"Q2","DayOfWeek":"Wednesday","Hour":8,"revenue":10872.87,"orders":26},{"Quarter":"Q2","DayOfWeek":"Wednesday","Hour":9,"revenue":21316.32,"orders":56},{"Quarter":"Q2","DayOfWeek":"Wednesday","Hour":10,"revenue":58352.25,"orders":101},{"Quarter":"Q2","DayOfWeek":"Wednesday","Hour":11,"revenue":49354.79,"orders":98},{"Quarter":"Q2","DayOfWeek":"Wednesday","Hour":12,"revenue":48518.13,"orders":143},{"Quarter":"Q2","DayOfWeek":"Wednesday","Hour":13,"revenue":62308.4,"orders":108},{"Quarter":"Q2","DayOfWeek":"Wednesday","Hour":14,"revenue":39550.87,"orders":111},{"Quarter":"Q2","DayOfWeek":"Wednesday","Hour":15,"revenue":48617.03,"orders":95},{"Quarter":"Q2","DayOfWeek":"Wednesday","Hour":16,"revenue":15606.21,"orders":48},{"Quarter":"Q2","DayOfWeek":"Wednesday","Hour":17,"revenue":16155.28,"orders":24},{"Quarter":"Q3","DayOfWeek":"Friday","Hour":7,"revenue":5867.08,"orders":1},{"Quarter":"Q3","DayOfWeek":"Friday","Hour":8,"revenue":7564.01,"orders":23},{"Quarter":"Q3","DayOfWeek":"Friday","Hour":9,"revenue":48056.12,"orders":72},{"Quarter":"Q3","DayOfWeek":"Friday","Hour":10,"revenue":40645.8,"orders":104},{"Quarter":"Q3","DayOfWeek":"Friday","Hour":11,"revenue":53972.27,"orders":106},{"Quarter":"Q3","DayOfWeek":"Friday","Hour":12,"revenue":46048.47,"orders":123},{"Quarter":"Q3","DayOfWeek":"Friday","Hour":13,"revenue":48243.87,"orders":120},{"Quarter":"Q3","DayOfWeek":"Friday","Hour":14,"revenue":55476.72,"orders":96},{"Quarter":"Q3","DayOfWeek":"Friday","Hour":15,"revenue":37428.37,"orders":92},{"Quarter":"Q3","DayOfWeek":"Friday","Hour":16,"revenue":22094.56,"orders":40},{"Quarter":"Q3","DayOfWeek":"Friday","Hour":17,"revenue":10401.81,"orders":19},{"Quarter":"Q3","DayOfWeek":"Monday","Hour":7,"revenue":535.5,"orders":1},{"Quarter":"Q3","DayOfWeek":"Monday","Hour":8,"revenue":2189.87,"orders":7},{"Quarter":"Q3","DayOfWeek":"Monday","Hour":9,"revenue":21514.78,"orders":59},{"Quarter":"Q3","DayOfWeek":"Monday","Hour":10,"revenue":68365.62,"orders":89},{"Quarter":"Q3","DayOfWeek":"Monday","Hour":11,"revenue":50460.77,"orders":89},{"Quarter":"Q3","DayOfWeek":"Monday","Hour":12,"revenue":53542.67,"orders":121},{"Quarter":"Q3","DayOfWeek":"Monday","Hour":13,"revenue":53509.6,"orders":103},{"Quarter":"Q3","DayOfWeek":"Monday","Hour":14,"revenue":36210.8,"orders":85},{"Quarter":"Q3","DayOfWeek":"Monday","Hour":15,"revenue":46492.35,"orders":86},{"Quarter":"Q3","DayOfWeek":"Monday","Hour":16,"revenue":24812.27,"orders":40},{"Quarter":"Q3","DayOfWeek":"Monday","Hour":17,"revenue":11745.22,"orders":14},{"Quarter":"Q3","DayOfWeek":"Sunday","Hour":10,"revenue":20307.69,"orders":58},{"Quarter":"Q3","DayOfWeek":"Sunday","Hour":11,"revenue":32449.87,"orders":86},{"Quarter":"Q3","DayOfWeek":"Sunday","Hour":12,"revenue":48839.49,"orders":129},{"Quarter":"Q3","DayOfWeek":"Sunday","Hour":13,"revenue":39861.35,"orders":99},{"Quarter":"Q3","DayOfWeek":"Sunday","Hour":14,"revenue":29000.68,"orders":72},{"Quarter":"Q3","DayOfWeek":"Sunday","Hour":15,"revenue":51160.3,"orders":91},{"Quarter":"Q3","DayOfWeek":"Sunday","Hour":16,"revenue":5161.84,"orders":23},{"Quarter":"Q3","DayOfWeek":"Thursday","Hour":6,"revenue":4.25,"orders":1},{"Quarter":"Q3","DayOfWeek":"Thursday","Hour":8,"revenue":37388.78,"orders":21},{"Quarter":"Q3","DayOfWeek":"Thursday","Hour":9,"revenue":29363.19,"orders":66},{"Quarter":"Q3","DayOfWeek":"Thursday","Hour":10,"revenue":84275.96,"orders":119},{"Quarter":"Q3","DayOfWeek":"Thursday","Hour":11,"revenue":38278.22,"orders":87},{"Quarter":"Q3","DayOfWeek":"Thursday","Hour":12,"revenue":65768.75,"orders":150},{"Quarter":"Q3","DayOfWeek":"Thursday","Hour":13,"revenue":51207.56,"orders":116},{"Quarter":"Q3","DayOfWeek":"Thursday","Hour":14,"revenue":60724.02,"orders":109},{"Quarter":"Q3","DayOfWeek":"Thursday","Hour":15,"revenue":98013.39,"orders":123},{"Quarter":"Q3","DayOfWeek":"Thursday","Hour":16,"revenue":73256.74,"orders":89},{"Quarter":"Q3","DayOfWeek":"Thursday","Hour":17,"revenue":35656.93,"orders":87},{"Quarter":"Q3","DayOfWeek":"Thursday","Hour":18,"revenue":37119.92,"orders":51},{"Quarter":"Q3","DayOfWeek":"Thursday","Hour":19,"revenue":6184.48,"orders":26},{"Quarter":"Q3","DayOfWeek":"Thursday","Hour":20,"revenue":1502.03,"orders":4},{"Quarter":"Q3","DayOfWeek":"Tuesday","Hour":8,"revenue":4044.79,"orders":14},{"Quarter":"Q3","DayOfWeek":"Tuesday","Hour":9,"revenue":53155.27,"orders":81},{"Quarter":"Q3","DayOfWeek":"Tuesday","Hour":10,"revenue":87396.04,"orders":104},{"Quarter":"Q3","DayOfWeek":"Tuesday","Hour":11,"revenue":85289.43,"orders":93},{"Quarter":"Q3","DayOfWeek":"Tuesday","Hour":12,"revenue":76710.64,"orders":144},{"Quarter":"Q3","DayOfWeek":"Tuesday","Hour":13,"revenue":60356.29,"orders":93},{"Quarter":"Q3","DayOfWeek":"Tuesday","Hour":14,"revenue":45502.01,"orders":93},{"Quarter":"Q3","DayOfWeek":"Tuesday","Hour":15,"revenue":45286.74,"orders":82},{"Quarter":"Q3","DayOfWeek":"Tuesday","Hour":16,"revenue":28509.84,"orders":42},{"Quarter":"Q3","DayOfWeek":"Tuesday","Hour":17,"revenue":11086.38,"orders":26},{"Quarter":"Q3","DayOfWeek":"Tuesday","Hour":18,"revenue":1978.27,"orders":1},{"Quarter":"Q3","DayOfWeek":"Wednesday","Hour":8,"revenue":5528.41,"orders":17},{"Quarter":"Q3","DayOfWeek":"Wednesday","Hour":9,"revenue":48494.58,"orders":70},{"Quarter":"Q3","DayOfWeek":"Wednesday","Hour":10,"revenue":54972.52,"orders":112},{"Quarter":"Q3","DayOfWeek":"Wednesday","Hour":11,"revenue":43269.9,"orders":89},{"Quarter":"Q3","DayOfWeek":"Wednesday","Hour":12,"revenue":64145.51,"orders":127},{"Quarter":"Q3","DayOfWeek":"Wednesday","Hour":13,"revenue":53935.54,"orders":111},{"Quarter":"Q3","DayOfWeek":"Wednesday","Hour":14,"revenue":56903.51,"orders":99},{"Quarter":"Q3","DayOfWeek":"Wednesday","Hour":15,"revenue":54877.75,"orders":104},{"Quarter":"Q3","DayOfWeek":"Wednesday","Hour":16,"revenue":39955.77,"orders":55},{"Quarter":"Q3","DayOfWeek":"Wednesday","Hour":17,"revenue":4324.63,"orders":18},{"Quarter":"Q3","DayOfWeek":"Wednesday","Hour":19,"revenue":2893.4,"orders":2},{"Quarter":"Q3","DayOfWeek":"Wednesday","Hour":20,"revenue":13031.5,"orders":1},{"Quarter":"Q4","DayOfWeek":"Friday","Hour":7,"revenue":10389.76,"orders":2},{"Quarter":"Q4","DayOfWeek":"Friday","Hour":8,"revenue":18501.06,"orders":42},{"Quarter":"Q4","DayOfWeek":"Friday","Hour":9,"revenue":231767.63,"orders":102},{"Quarter":"Q4","DayOfWeek":"Friday","Hour":10,"revenue":105385.5,"orders":146},{"Quarter":"Q4","DayOfWeek":"Friday","Hour":11,"revenue":81179.91,"orders":142},{"Quarter":"Q4","DayOfWeek":"Friday","Hour":12,"revenue":100705.6,"orders":177},{"Quarter":"Q4","DayOfWeek":"Friday","Hour":13,"revenue":61501.55,"orders":143},{"Quarter":"Q4","DayOfWeek":"Friday","Hour":14,"revenue":82018.4,"orders":125},{"Quarter":"Q4","DayOfWeek":"Friday","Hour":15,"revenue":68276.95,"orders":88},{"Quarter":"Q4","DayOfWeek":"Friday","Hour":16,"revenue":31965.96,"orders":60},{"Quarter":"Q4","DayOfWeek":"Friday","Hour":17,"revenue":31006.4,"orders":40},{"Quarter":"Q4","DayOfWeek":"Friday","Hour":18,"revenue":75.5,"orders":2},{"Quarter":"Q4","DayOfWeek":"Monday","Hour":7,"revenue":317.36,"orders":1},{"Quarter":"Q4","DayOfWeek":"Monday","Hour":8,"revenue":21740.91,"orders":44},{"Quarter":"Q4","DayOfWeek":"Monday","Hour":9,"revenue":61493.99,"orders":84},{"Quarter":"Q4","DayOfWeek":"Monday","Hour":10,"revenue":72837.08,"orders":124},{"Quarter":"Q4","DayOfWeek":"Monday","Hour":11,"revenue":78679.61,"orders":134},{"Quarter":"Q4","DayOfWeek":"Monday","Hour":12,"revenue":73125.11,"orders":180},{"Quarter":"Q4","DayOfWeek":"Monday","Hour":13,"revenue":78721.59,"orders":176},{"Quarter":"Q4","DayOfWeek":"Monday","Hour":14,"revenue":103035.42,"orders":145},{"Quarter":"Q4","DayOfWeek":"Monday","Hour":15,"revenue":83353.53,"orders":136},{"Quarter":"Q4","DayOfWeek":"Monday","Hour":16,"revenue":61454.65,"orders":109},{"Quarter":"Q4","DayOfWeek":"Monday","Hour":17,"revenue":151731.55,"orders":49},{"Quarter":"Q4","DayOfWeek":"Sunday","Hour":9,"revenue":399.6,"orders":1},{"Quarter":"Q4","DayOfWeek":"Sunday","Hour":10,"revenue":23319.82,"orders":64},{"Quarter":"Q4","DayOfWeek":"Sunday","Hour":11,"revenue":53088.69,"orders":134},{"Quarter":"Q4","DayOfWeek":"Sunday","Hour":12,"revenue":54668.07,"orders":180},{"Quarter":"Q4","DayOfWeek":"Sunday","Hour":13,"revenue":62483.24,"orders":136},{"Quarter":"Q4","DayOfWeek":"Sunday","Hour":14,"revenue":45335.84,"orders":118},{"Quarter":"Q4","DayOfWeek":"Sunday","Hour":15,"revenue":42487.2,"orders":127},{"Quarter":"Q4","DayOfWeek":"Sunday","Hour":16,"revenue":21903.2,"orders":54},{"Quarter":"Q4","DayOfWeek":"Thursday","Hour":7,"revenue":467.0,"orders":2},{"Quarter":"Q4","DayOfWeek":"Thursday","Hour":8,"revenue":12952.26,"orders":50},{"Quarter":"Q4","DayOfWeek":"Thursday","Hour":9,"revenue":71365.21,"orders":104},{"Quarter":"Q4","DayOfWeek":"Thursday","Hour":10,"revenue":97299.35,"orders":146},{"Quarter":"Q4","DayOfWeek":"Thursday","Hour":11,"revenue":61659.77,"orders":137},{"Quarter":"Q4","DayOfWeek":"Thursday","Hour":12,"revenue":115630.17,"orders":210},{"Quarter":"Q4","DayOfWeek":"Thursday","Hour":13,"revenue":75363.85,"orders":183},{"Quarter":"Q4","DayOfWeek":"Thursday","Hour":14,"revenue":89436.64,"orders":189},{"Quarter":"Q4","DayOfWeek":"Thursday","Hour":15,"revenue":91319.65,"orders":173},{"Quarter":"Q4","DayOfWeek":"Thursday","Hour":16,"revenue":69178.54,"orders":136},{"Quarter":"Q4","DayOfWeek":"Thursday","Hour":17,"revenue":29401.76,"orders":87},{"Quarter":"Q4","DayOfWeek":"Thursday","Hour":18,"revenue":29171.95,"orders":48},{"Quarter":"Q4","DayOfWeek":"Thursday","Hour":19,"revenue":15724.17,"orders":43},{"Quarter":"Q4","DayOfWeek":"Thursday","Hour":20,"revenue":1952.83,"orders":6},{"Quarter":"Q4","DayOfWeek":"Tuesday","Hour":7,"revenue":1400.13,"orders":3},{"Quarter":"Q4","DayOfWeek":"Tuesday","Hour":8,"revenue":23748.62,"orders":42},{"Quarter":"Q4","DayOfWeek":"Tuesday","Hour":9,"revenue":54267.73,"orders":107},{"Quarter":"Q4","DayOfWeek":"Tuesday","Hour":10,"revenue":79983.39,"orders":129},{"Quarter":"Q4","DayOfWeek":"Tuesday","Hour":11,"revenue":67661.83,"orders":134},{"Quarter":"Q4","DayOfWeek":"Tuesday","Hour":12,"revenue":75898.97,"orders":187},{"Quarter":"Q4","DayOfWeek":"Tuesday","Hour":13,"revenue":75494.86,"orders":188},{"Quarter":"Q4","DayOfWeek":"Tuesday","Hour":14,"revenue":63045.4,"orders":151},{"Quarter":"Q4","DayOfWeek":"Tuesday","Hour":15,"revenue":162639.75,"orders":165},{"Quarter":"Q4","DayOfWeek":"Tuesday","Hour":16,"revenue":80491.91,"orders":70},{"Quarter":"Q4","DayOfWeek":"Tuesday","Hour":17,"revenue":19520.36,"orders":47},{"Quarter":"Q4","DayOfWeek":"Tuesday","Hour":18,"revenue":15578.53,"orders":8},{"Quarter":"Q4","DayOfWeek":"Wednesday","Hour":8,"revenue":22063.77,"orders":55},{"Quarter":"Q4","DayOfWeek":"Wednesday","Hour":9,"revenue":40141.33,"orders":113},{"Quarter":"Q4","DayOfWeek":"Wednesday","Hour":10,"revenue":116310.85,"orders":154},{"Quarter":"Q4","DayOfWeek":"Wednesday","Hour":11,"revenue":84827.93,"orders":154},{"Quarter":"Q4","DayOfWeek":"Wednesday","Hour":12,"revenue":121820.04,"orders":232},{"Quarter":"Q4","DayOfWeek":"Wednesday","Hour":13,"revenue":83137.58,"orders":199},{"Quarter":"Q4","DayOfWeek":"Wednesday","Hour":14,"revenue":78729.02,"orders":158},{"Quarter":"Q4","DayOfWeek":"Wednesday","Hour":15,"revenue":102611.14,"orders":156},{"Quarter":"Q4","DayOfWeek":"Wednesday","Hour":16,"revenue":51742.8,"orders":113},{"Quarter":"Q4","DayOfWeek":"Wednesday","Hour":17,"revenue":19383.8,"orders":43}],"top_skus_revenue":[{"StockCode":"DOT","Description":"DOTCOM POSTAGE","revenue":206248.77,"units":706,"orders":706},{"StockCode":"22423","Description":"REGENCY CAKESTAND 3 TIER","revenue":174156.54,"units":13851,"orders":1988},{"StockCode":"23843","Description":"PAPER CRAFT , LITTLE BIRDIE","revenue":168469.6,"units":80995,"orders":1},{"StockCode":"85123A","Description":"WHITE HANGING HEART T-LIGHT HOLDER","revenue":104284.24,"units":37580,"orders":2189},{"StockCode":"47566","Description":"PARTY BUNTING","revenue":99445.23,"units":18283,"orders":1685},{"StockCode":"85099B","Description":"JUMBO BAG RED RETROSPOT","revenue":94159.81,"units":48371,"orders":2089},{"StockCode":"23166","Description":"MEDIUM CERAMIC TOP STORAGE JAR","revenue":81700.92,"units":78033,"orders":247},{"StockCode":"POST","Description":"POSTAGE","revenue":78101.88,"units":3150,"orders":1126},{"StockCode":"M","Description":"Manual","revenue":77750.27,"units":6984,"orders":289},{"StockCode":"23084","Description":"RABBIT NIGHT LIGHT","revenue":66870.03,"units":30739,"orders":994},{"StockCode":"22086","Description":"PAPER CHAIN KIT 50'S CHRISTMAS ","revenue":64875.59,"units":19329,"orders":1160},{"StockCode":"84879","Description":"ASSORTED COLOUR BIRD ORNAMENT","revenue":58927.62,"units":36362,"orders":1455},{"StockCode":"79321","Description":"CHILLI LIGHTS","revenue":54096.36,"units":10302,"orders":661},{"StockCode":"23298","Description":"SPOTTY BUNTING","revenue":42513.48,"units":8320,"orders":1140},{"StockCode":"22386","Description":"JUMBO BAG PINK POLKADOT","revenue":42401.01,"units":21448,"orders":1218},{"StockCode":"21137","Description":"BLACK RECORD COVER FRAME","revenue":40633.38,"units":11651,"orders":375},{"StockCode":"22502","Description":"PICNIC BASKET WICKER 60 PIECES","revenue":39619.5,"units":61,"orders":2},{"StockCode":"23284","Description":"DOORMAT KEEP CALM AND COME IN","revenue":38133.64,"units":5487,"orders":728},{"StockCode":"22720","Description":"SET OF 3 CAKE TINS PANTRY DESIGN ","revenue":38108.89,"units":7483,"orders":1385},{"StockCode":"22960","Description":"JAM MAKING SET WITH JARS","revenue":37082.13,"units":8695,"orders":1132},{"StockCode":"82484","Description":"WOOD BLACK BOARD ANT WHITE FINISH","revenue":35966.92,"units":6012,"orders":685},{"StockCode":"20725","Description":"LUNCH BAG RED RETROSPOT","revenue":35572.36,"units":19232,"orders":1564},{"StockCode":"22197","Description":"POPCORN HOLDER","revenue":34288.67,"units":36749,"orders":803},{"StockCode":"22178","Description":"VICTORIAN GLASS HANGING T-LIGHT","revenue":33146.82,"units":24275,"orders":1037},{"StockCode":"22114","Description":"HOT WATER BOTTLE TEA AND SYMPATHY","revenue":32973.44,"units":5740,"orders":643}],"top_skus_volume":[{"StockCode":"23843","Description":"PAPER CRAFT , LITTLE BIRDIE","units":80995,"revenue":168469.6,"orders":1},{"StockCode":"23166","Description":"MEDIUM CERAMIC TOP STORAGE JAR","units":78033,"revenue":81700.92,"orders":247},{"StockCode":"84077","Description":"WORLD WAR 2 GLIDERS ASSTD DESIGNS","units":54951,"revenue":13814.01,"orders":535},{"StockCode":"85099B","Description":"JUMBO BAG RED RETROSPOT","units":48371,"revenue":94159.81,"orders":2089},{"StockCode":"85123A","Description":"WHITE HANGING HEART T-LIGHT HOLDER","units":37580,"revenue":104284.24,"orders":2189},{"StockCode":"22197","Description":"POPCORN HOLDER","units":36749,"revenue":34288.67,"orders":803},{"StockCode":"21212","Description":"PACK OF 72 RETROSPOT CAKE CASES","units":36396,"revenue":21246.45,"orders":1320},{"StockCode":"84879","Description":"ASSORTED COLOUR BIRD ORNAMENT","units":36362,"revenue":58927.62,"orders":1455},{"StockCode":"23084","Description":"RABBIT NIGHT LIGHT","units":30739,"revenue":66870.03,"orders":994},{"StockCode":"22492","Description":"MINI PAINT SET VINTAGE ","units":26633,"revenue":16937.82,"orders":380},{"StockCode":"22616","Description":"PACK OF 12 LONDON TISSUES ","units":26119,"revenue":7975.98,"orders":512},{"StockCode":"21977","Description":"PACK OF 60 PINK PAISLEY CAKE CASES","units":24820,"revenue":12226.32,"orders":869},{"StockCode":"22178","Description":"VICTORIAN GLASS HANGING T-LIGHT","units":24275,"revenue":33146.82,"orders":1037},{"StockCode":"15036","Description":"ASSORTED COLOURS SILK FAN","units":23826,"revenue":18569.84,"orders":518},{"StockCode":"17003","Description":"BROCADE RING PURSE ","units":23020,"revenue":6025.95,"orders":239}],"top_10_vips":[{"CustomerID":"Guest","Country":"United Kingdom","total_spend":1716719.45,"orders":1374,"units":405601},{"CustomerID":"14646","Country":"Netherlands","total_spend":280206.02,"orders":73,"units":196915},{"CustomerID":"18102","Country":"United Kingdom","total_spend":259657.3,"orders":60,"units":64124},{"CustomerID":"17450","Country":"United Kingdom","total_spend":194390.79,"orders":46,"units":69973},{"CustomerID":"16446","Country":"United Kingdom","total_spend":168472.5,"orders":2,"units":80997},{"CustomerID":"14911","Country":"EIRE","total_spend":143711.17,"orders":201,"units":80240},{"CustomerID":"12415","Country":"Australia","total_spend":124914.53,"orders":21,"units":77374},{"CustomerID":"14156","Country":"EIRE","total_spend":117210.08,"orders":55,"units":57768},{"CustomerID":"17511","Country":"United Kingdom","total_spend":91062.38,"orders":31,"units":64549},{"CustomerID":"16029","Country":"United Kingdom","total_spend":80850.84,"orders":63,"units":40108}]}</script>
+
+  <script>
+    (function () {
+      const DATA = JSON.parse(document.getElementById('dashboard-data').textContent);
+      const NON_MERCH_CODES = new Set(['DOT', 'POST', 'M', 'AMAZONFEE', 'BANK CHARGES', 'CRUK', 'S', 'D']);
+      const DOW_ORDER = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Sunday'];
+
+      const state = {
+        quarter: 'All',
+        market: 'All',     // 'All' | 'United Kingdom' | 'International'
+        country: 'All',    // 'All' or exact Country name
+        heatmapMetric: 'revenue',
+        geoView: 'intl',
+        skuView: 'revenue',
+        excludeNonMerch: false,
+        excludeGuestVip: false,
+        skuSearch: '',
+        skuSortKey: 'revenue',
+        skuSortDir: 'desc'
+      };
+
+      const fmtGBP = (n) => '£' + Number(n).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const fmtInt = (n) => Math.round(Number(n)).toLocaleString('en-GB');
+      const fmtPct = (n) => Number(n).toFixed(2) + '%';
+
+      // Populate country dropdown sorted by annual revenue descending
+      function initCountryDropdown() {
+        const totals = {};
+        DATA.slices.forEach((s) => {
+          totals[s.Country] = (totals[s.Country] || 0) + s.revenue;
+        });
+        const sortedCountries = Object.keys(totals).sort((a, b) => totals[b] - totals[a]);
+        const select = document.getElementById('country-select');
+        sortedCountries.forEach((c) => {
+          const opt = document.createElement('option');
+          opt.value = c;
+          opt.textContent = `${c} (${fmtGBP(totals[c]).replace(/\.00$/, '')})`;
+          select.appendChild(opt);
+        });
+      }
+
+      function getFilteredSlices() {
+        return DATA.slices.filter((s) => {
+          if (state.quarter !== 'All' && s.Quarter !== state.quarter) return false;
+          if (state.country !== 'All') return s.Country === state.country;
+          if (state.market === 'United Kingdom') return s.Country === 'United Kingdom';
+          if (state.market === 'International') return s.Country !== 'United Kingdom';
+          return true;
+        });
+      }
+
+      function updateKPIs(slices) {
+        const isUnfiltered = state.quarter === 'All' && state.market === 'All' && state.country === 'All';
+
+        let netSales = 0, orders = 0, units = 0, repeatRev = 0, onetimeRev = 0;
+        let repeatCustMonths = 0, onetimeCustMonths = 0;
+
+        slices.forEach((s) => {
+          netSales += s.revenue;
+          orders += s.orders;
+          units += s.units;
+          if (s.BuyerType === 'Repeat') {
+            repeatRev += s.revenue;
+            repeatCustMonths += s.customers;
+          } else {
+            onetimeRev += s.revenue;
+            onetimeCustMonths += s.customers;
+          }
+        });
+
+        const aov = orders > 0 ? netSales / orders : 0;
+        const repeatShare = netSales > 0 ? (repeatRev / netSales) * 100 : 0;
+        const salesPctOfTotal = (netSales / DATA.overall.net_sales) * 100;
+        const ordersPctOfTotal = (orders / DATA.overall.unique_orders) * 100;
+
+        document.getElementById('kpi-sales').textContent = fmtGBP(isUnfiltered ? DATA.overall.net_sales : netSales);
+        document.getElementById('kpi-sales-sub').textContent = `${fmtInt(units)} units sold · ${salesPctOfTotal.toFixed(1)}% of annual net sales`;
+        document.getElementById('header-net-sales').textContent = `${fmtGBP(isUnfiltered ? DATA.overall.net_sales : netSales)} Net Sales`;
+
+        document.getElementById('kpi-orders').textContent = fmtInt(isUnfiltered ? DATA.overall.unique_orders : orders);
+        document.getElementById('kpi-orders-sub').textContent = `${ordersPctOfTotal.toFixed(1)}% of 19,962 annual orders`;
+
+        document.getElementById('kpi-aov').textContent = fmtGBP(isUnfiltered ? DATA.overall.aov : aov);
+        const aovDelta = aov - DATA.overall.aov;
+        const aovSign = aovDelta >= 0 ? '+' : '-';
+        document.getElementById('kpi-aov-sub').textContent = isUnfiltered
+          ? 'Baseline across 19,962 orders'
+          : `${aovSign}${fmtGBP(Math.abs(aovDelta))} vs. £533.12 overall AOV`;
+
+        if (isUnfiltered) {
+          document.getElementById('kpi-cust-label').textContent = 'Active Customers';
+          document.getElementById('kpi-cust').textContent = fmtInt(DATA.overall.unique_customers);
+          document.getElementById('kpi-cust-sub').textContent = `${fmtInt(DATA.overall.repeat_customer_count)} repeat · ${fmtInt(DATA.overall.onetime_customer_count)} one-time`;
+        } else {
+          document.getElementById('kpi-cust-label').textContent = 'Active Buyer-Months';
+          document.getElementById('kpi-cust').textContent = fmtInt(repeatCustMonths + onetimeCustMonths);
+          document.getElementById('kpi-cust-sub').textContent = `${fmtInt(repeatCustMonths)} repeat · ${fmtInt(onetimeCustMonths)} one-time buyer-months`;
+        }
+
+        document.getElementById('kpi-repeat').textContent = fmtPct(repeatShare);
+        document.getElementById('kpi-repeat-sub').textContent = `${fmtGBP(repeatRev)} repeat · ${fmtGBP(onetimeRev)} one-time`;
+
+        const qLabel = state.quarter === 'All' ? 'All Quarters' : state.quarter;
+        const mLabel = state.country !== 'All'
+          ? state.country
+          : state.market === 'All'
+          ? 'All Markets (38 Countries)'
+          : state.market === 'United Kingdom'
+          ? 'United Kingdom'
+          : 'International Only (Ex-UK)';
+        document.getElementById('scope-summary').textContent = `Scope: ${qLabel} · ${mLabel}`;
+      }
+
+      const PLOTLY_CONFIG = { responsive: true, displaylogo: false, modeBarButtonsToRemove: ['lasso2d', 'select2d'] };
+      const BASE_FONT = { family: 'Plus Jakarta Sans, sans-serif', color: '#0f172a', size: 12 };
+
+      function renderMonthlyChart(slices) {
+        const el = document.getElementById('chart-monthly');
+        if (!window.Plotly) return;
+        const byMonth = {};
+        slices.forEach((s) => {
+          if (!byMonth[s.Month]) byMonth[s.Month] = { rev: 0, ord: 0 };
+          byMonth[s.Month].rev += s.revenue;
+          byMonth[s.Month].ord += s.orders;
+        });
+        const months = Object.keys(byMonth).sort();
+        const revs = months.map((m) => byMonth[m].rev);
+        const ords = months.map((m) => byMonth[m].ord);
+
+        const traces = [
+          {
+            type: 'bar',
+            name: 'Net Revenue (£)',
+            x: months,
+            y: revs,
+            marker: { color: '#1e3a5f', opacity: 0.9 },
+            hovertemplate: '<b>%{x}</b><br>Net Revenue: £%{y:,.2f}<extra></extra>'
+          },
+          {
+            type: 'scatter',
+            mode: 'lines+markers',
+            name: 'Orders',
+            x: months,
+            y: ords,
+            yaxis: 'y2',
+            line: { color: '#d97706', width: 2.5 },
+            marker: { color: '#d97706', size: 7 },
+            hovertemplate: '<b>%{x}</b><br>Orders: %{y:,}<extra></extra>'
+          }
+        ];
+
+        const layout = {
+          font: BASE_FONT,
+          margin: { t: 18, r: 58, b: 48, l: 68 },
+          paper_bgcolor: 'transparent',
+          plot_bgcolor: 'transparent',
+          legend: { orientation: 'h', y: 1.12, x: 0 },
+          xaxis: { type: 'category', tickangle: -25, gridcolor: '#f1f5f9' },
+          yaxis: { title: 'Revenue (£)', tickprefix: '£', gridcolor: '#e2e8f0', rangemode: 'tozero' },
+          yaxis2: { title: 'Orders', overlaying: 'y', side: 'right', showgrid: false, rangemode: 'tozero' }
+        };
+
+        Plotly.react(el, traces, layout, PLOTLY_CONFIG);
+      }
+
+      function renderRetentionChart(slices) {
+        const el = document.getElementById('chart-retention');
+        if (!window.Plotly) return;
+
+        const isUnfiltered = state.quarter === 'All' && state.market === 'All' && state.country === 'All';
+        let repRev = 0, oneRev = 0, repCust = 0, oneCust = 0;
+
+        if (isUnfiltered) {
+          repRev = DATA.overall.repeat_revenue;
+          oneRev = DATA.overall.onetime_revenue;
+          repCust = DATA.overall.repeat_customer_count;
+          oneCust = DATA.overall.onetime_customer_count;
+        } else {
+          slices.forEach((s) => {
+            if (s.BuyerType === 'Repeat') {
+              repRev += s.revenue;
+              repCust += s.customers;
+            } else {
+              oneRev += s.revenue;
+              oneCust += s.customers;
+            }
+          });
+        }
+
+        const totalRev = repRev + oneRev || 1;
+        const totalCust = repCust + oneCust || 1;
+        const custLabel = isUnfiltered ? 'Customer Share (%)' : 'Buyer-Month Share (%)';
+
+        const traces = [
+          {
+            type: 'bar',
+            name: custLabel,
+            x: ['Repeat Buyers', 'One-Time Shoppers'],
+            y: [(repCust / totalCust) * 100, (oneCust / totalCust) * 100],
+            text: [`${((repCust / totalCust) * 100).toFixed(1)}%`, `${((oneCust / totalCust) * 100).toFixed(1)}%`],
+            textposition: 'outside',
+            marker: { color: '#64748b' },
+            hovertemplate: '<b>%{x}</b><br>' + custLabel + ': %{y:.2f}%<extra></extra>'
+          },
+          {
+            type: 'bar',
+            name: 'Revenue Share (%)',
+            x: ['Repeat Buyers', 'One-Time Shoppers'],
+            y: [(repRev / totalRev) * 100, (oneRev / totalRev) * 100],
+            text: [`${((repRev / totalRev) * 100).toFixed(1)}%`, `${((oneRev / totalRev) * 100).toFixed(1)}%`],
+            textposition: 'outside',
+            marker: { color: '#0f766e' },
+            hovertemplate: '<b>%{x}</b><br>Revenue Share: %{y:.2f}%<extra></extra>'
+          }
+        ];
+
+        const layout = {
+          font: BASE_FONT,
+          barmode: 'group',
+          margin: { t: 24, r: 20, b: 40, l: 48 },
+          paper_bgcolor: 'transparent',
+          plot_bgcolor: 'transparent',
+          legend: { orientation: 'h', y: 1.12, x: 0 },
+          yaxis: { title: 'Share (%)', range: [0, 112], ticksuffix: '%', gridcolor: '#e2e8f0' },
+          xaxis: { fixedrange: true }
+        };
+
+        Plotly.react(el, traces, layout, PLOTLY_CONFIG);
+      }
+
+      function renderHeatmap() {
+        const el = document.getElementById('chart-heatmap');
+        if (!window.Plotly) return;
+
+        const filtered = DATA.day_hour.filter((d) => state.quarter === 'All' || d.Quarter === state.quarter);
+        const hoursSet = new Set();
+        const map = {};
+
+        filtered.forEach((d) => {
+          hoursSet.add(d.Hour);
+          const key = `${d.DayOfWeek}|${d.Hour}`;
+          map[key] = (map[key] || 0) + (state.heatmapMetric === 'revenue' ? d.revenue : d.orders);
+        });
+
+        const hours = Array.from(hoursSet).sort((a, b) => a - b);
+        const xLabels = hours.map((h) => `${String(h).padStart(2, '0')}:00`);
+        const yLabels = DOW_ORDER.slice().reverse();
+        const z = yLabels.map((day) => hours.map((h) => map[`${day}|${h}`] || 0));
+
+        const hoverTpl = state.heatmapMetric === 'revenue'
+          ? '<b>%{y} at %{x}</b><br>Net Revenue: £%{z:,.2f}<extra></extra>'
+          : '<b>%{y} at %{x}</b><br>Orders: %{z:,}<extra></extra>';
+
+        const traces = [{
+          type: 'heatmap',
+          x: xLabels,
+          y: yLabels,
+          z,
+          colorscale: [
+            [0, '#f8fafc'],
+            [0.2, '#dbeafe'],
+            [0.45, '#60a5fa'],
+            [0.75, '#1e3a5f'],
+            [1, '#0f172a']
+          ],
+          hovertemplate: hoverTpl,
+          colorbar: { title: state.heatmapMetric === 'revenue' ? 'Rev (£)' : 'Orders', thickness: 14 }
+        }];
+
+        const layout = {
+          font: BASE_FONT,
+          margin: { t: 14, r: 20, b: 44, l: 84 },
+          paper_bgcolor: 'transparent',
+          plot_bgcolor: 'transparent',
+          xaxis: { title: 'Hour of Day', tickangle: -25 },
+          yaxis: { automargin: true }
+        };
+
+        Plotly.react(el, traces, layout, PLOTLY_CONFIG);
+      }
+
+      function renderGeoChart() {
+        const el = document.getElementById('chart-geo');
+        if (!window.Plotly) return;
+
+        // Filter by Quarter only so geographic comparison stays informative even when UK/Country is selected
+        const qSlices = DATA.slices.filter((s) => state.quarter === 'All' || s.Quarter === state.quarter);
+
+        if (state.geoView === 'intl') {
+          const byCountry = {};
+          qSlices.forEach((s) => {
+            if (s.Country === 'United Kingdom') return;
+            if (!byCountry[s.Country]) byCountry[s.Country] = { rev: 0, ord: 0 };
+            byCountry[s.Country].rev += s.revenue;
+            byCountry[s.Country].ord += s.orders;
+          });
+          const top10 = Object.entries(byCountry)
+            .map(([country, v]) => ({ country, rev: v.rev, ord: v.ord, aov: v.ord > 0 ? v.rev / v.ord : 0 }))
+            .sort((a, b) => b.rev - a.rev)
+            .slice(0, 10)
+            .reverse();
+
+          const colors = top10.map((c) => (state.country === c.country ? '#d97706' : '#0f766e'));
+
+          const traces = [{
+            type: 'bar',
+            orientation: 'h',
+            x: top10.map((c) => c.rev),
+            y: top10.map((c) => c.country),
+            customdata: top10.map((c) => [c.ord, c.aov]),
+            marker: { color: colors },
+            hovertemplate: '<b>%{y}</b><br>Revenue: £%{x:,.2f}<br>Orders: %{customdata[0]:,}<br>AOV: £%{customdata[1]:,.2f}<extra></extra>'
+          }];
+
+          const layout = {
+            font: BASE_FONT,
+            margin: { t: 14, r: 24, b: 44, l: 112 },
+            paper_bgcolor: 'transparent',
+            plot_bgcolor: 'transparent',
+            xaxis: { title: 'Net Revenue (£)', tickprefix: '£', gridcolor: '#e2e8f0' },
+            yaxis: { automargin: true }
+          };
+
+          Plotly.react(el, traces, layout, PLOTLY_CONFIG);
+        } else {
+          let ukRev = 0, ukOrd = 0, intlRev = 0, intlOrd = 0;
+          qSlices.forEach((s) => {
+            if (s.Country === 'United Kingdom') {
+              ukRev += s.revenue;
+              ukOrd += s.orders;
+            } else {
+              intlRev += s.revenue;
+              intlOrd += s.orders;
+            }
+          });
+
+          const traces = [{
+            type: 'pie',
+            labels: ['United Kingdom', 'International (Ex-UK)'],
+            values: [ukRev, intlRev],
+            hole: 0.52,
+            marker: { colors: ['#1e3a5f', '#0f766e'] },
+            textinfo: 'label+percent',
+            customdata: [
+              [ukOrd, ukOrd > 0 ? ukRev / ukOrd : 0],
+              [intlOrd, intlOrd > 0 ? intlRev / intlOrd : 0]
+            ],
+            hovertemplate: '<b>%{label}</b><br>Revenue: £%{value:,.2f} (%{percent})<br>Orders: %{customdata[0]:,}<br>AOV: £%{customdata[1]:,.2f}<extra></extra>'
+          }];
+
+          const layout = {
+            font: BASE_FONT,
+            margin: { t: 20, r: 20, b: 20, l: 20 },
+            paper_bgcolor: 'transparent',
+            showlegend: true,
+            legend: { orientation: 'h', y: -0.05, x: 0.25 }
+          };
+
+          Plotly.react(el, traces, layout, PLOTLY_CONFIG);
+        }
+      }
+
+      function renderSkuChart() {
+        const el = document.getElementById('chart-skus');
+        if (!window.Plotly) return;
+
+        const filterFn = (s) => !state.excludeNonMerch || !NON_MERCH_CODES.has(s.StockCode);
+
+        if (state.skuView === 'revenue') {
+          const items = DATA.top_skus_revenue.filter(filterFn).slice(0, 15).reverse();
+          const traces = [{
+            type: 'bar',
+            orientation: 'h',
+            x: items.map((s) => s.revenue),
+            y: items.map((s) => `${s.StockCode} · ${s.Description.slice(0, 28)}`),
+            customdata: items.map((s) => [s.units, s.orders, s.units > 0 ? s.revenue / s.units : 0]),
+            marker: { color: '#1e3a5f' },
+            hovertemplate: '<b>%{y}</b><br>Revenue: £%{x:,.2f}<br>Units: %{customdata[0]:,}<br>Orders: %{customdata[1]:,}<br>Eff. Price: £%{customdata[2]:,.2f}<extra></extra>'
+          }];
+
+          Plotly.react(el, traces, {
+            font: BASE_FONT,
+            margin: { t: 14, r: 24, b: 44, l: 240 },
+            paper_bgcolor: 'transparent',
+            plot_bgcolor: 'transparent',
+            xaxis: { title: 'Net Revenue (£)', tickprefix: '£', gridcolor: '#e2e8f0' },
+            yaxis: { automargin: true }
+          }, PLOTLY_CONFIG);
+        } else if (state.skuView === 'volume') {
+          const items = DATA.top_skus_volume.filter(filterFn).slice(0, 15).reverse();
+          const traces = [{
+            type: 'bar',
+            orientation: 'h',
+            x: items.map((s) => s.units),
+            y: items.map((s) => `${s.StockCode} · ${s.Description.slice(0, 28)}`),
+            customdata: items.map((s) => [s.revenue, s.orders, s.units > 0 ? s.revenue / s.units : 0]),
+            marker: { color: '#0f766e' },
+            hovertemplate: '<b>%{y}</b><br>Units Sold: %{x:,}<br>Revenue: £%{customdata[0]:,.2f}<br>Orders: %{customdata[1]:,}<br>Eff. Price: £%{customdata[2]:,.2f}<extra></extra>'
+          }];
+
+          Plotly.react(el, traces, {
+            font: BASE_FONT,
+            margin: { t: 14, r: 24, b: 44, l: 240 },
+            paper_bgcolor: 'transparent',
+            plot_bgcolor: 'transparent',
+            xaxis: { title: 'Units Sold', gridcolor: '#e2e8f0' },
+            yaxis: { automargin: true }
+          }, PLOTLY_CONFIG);
+        } else {
+          // Merge top revenue + top volume for comparison scatter
+          const mergedMap = new Map();
+          [...DATA.top_skus_revenue, ...DATA.top_skus_volume].forEach((s) => {
+            const key = `${s.StockCode}|${s.Description}`;
+            if (!mergedMap.has(key)) mergedMap.set(key, s);
+          });
+          const items = Array.from(mergedMap.values()).filter(filterFn);
+
+          const traces = [{
+            type: 'scatter',
+            mode: 'markers+text',
+            x: items.map((s) => s.units),
+            y: items.map((s) => s.revenue),
+            text: items.map((s) => s.StockCode),
+            textposition: 'top center',
+            textfont: { size: 10, color: '#475569' },
+            marker: {
+              size: items.map((s) => Math.max(10, Math.min(34, Math.sqrt(s.orders) * 0.75))),
+              color: items.map((s) => (s.units > 25000 && s.revenue < 35000 ? '#d97706' : '#1e3a5f')),
+              opacity: 0.85,
+              line: { color: '#ffffff', width: 1 }
+            },
+            customdata: items.map((s) => [s.Description, s.orders, s.units > 0 ? s.revenue / s.units : 0]),
+            hovertemplate: '<b>%{text} — %{customdata[0]}</b><br>Units: %{x:,}<br>Revenue: £%{y:,.2f}<br>Orders: %{customdata[1]:,}<br>Eff. Price: £%{customdata[2]:,.2f}<extra></extra>'
+          }];
+
+          Plotly.react(el, traces, {
+            font: BASE_FONT,
+            margin: { t: 20, r: 24, b: 48, l: 72 },
+            paper_bgcolor: 'transparent',
+            plot_bgcolor: 'transparent',
+            xaxis: { title: 'Units Sold', gridcolor: '#e2e8f0' },
+            yaxis: { title: 'Net Revenue (£)', tickprefix: '£', gridcolor: '#e2e8f0' }
+          }, PLOTLY_CONFIG);
+        }
+      }
+
+      function renderSkuTable() {
+        const query = state.skuSearch.trim().toLowerCase();
+        let rows = DATA.top_skus_revenue
+          .filter((s) => !state.excludeNonMerch || !NON_MERCH_CODES.has(s.StockCode))
+          .map((s) => ({ ...s, effPrice: s.units > 0 ? s.revenue / s.units : 0 }));
+
+        if (query) {
+          rows = rows.filter((s) =>
+            s.StockCode.toLowerCase().includes(query) ||
+            s.Description.toLowerCase().includes(query)
+          );
+        }
+
+        const dir = state.skuSortDir === 'asc' ? 1 : -1;
+        rows.sort((a, b) => {
+          const av = a[state.skuSortKey];
+          const bv = b[state.skuSortKey];
+          if (typeof av === 'string') return av.localeCompare(bv) * dir;
+          return (av - bv) * dir;
+        });
+
+        const tbody = document.getElementById('sku-table-body');
+        if (rows.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="7" class="empty-state">No SKUs match your search criteria.</td></tr>';
+        } else {
+          tbody.innerHTML = rows.map((s, idx) => `
+            <tr>
+              <td class="mono" style="color: var(--text-muted);">${idx + 1}</td>
+              <td class="mono sku-code">${escapeHtml(s.StockCode)}</td>
+              <td>${escapeHtml(s.Description)}</td>
+              <td class="num mono">${fmtGBP(s.revenue)}</td>
+              <td class="num mono">${fmtInt(s.units)}</td>
+              <td class="num mono">${fmtInt(s.orders)}</td>
+              <td class="num mono">${fmtGBP(s.effPrice)}</td>
+            </tr>
+          `).join('');
+        }
+        document.getElementById('sku-table-count').textContent = `Showing ${rows.length} of ${DATA.top_skus_revenue.length} top revenue SKUs.`;
+      }
+
+      function renderVipTable() {
+        let vips = DATA.top_10_vips.filter((v) => {
+          if (state.excludeGuestVip && v.CustomerID === 'Guest') return false;
+          if (state.country !== 'All') return v.Country === state.country;
+          if (state.market === 'United Kingdom') return v.Country === 'United Kingdom';
+          if (state.market === 'International') return v.Country !== 'United Kingdom';
+          return true;
+        });
+
+        const tbody = document.getElementById('vip-table-body');
+        if (vips.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" class="empty-state">No global Top 10 VIP customers belong to the selected market filter.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = vips.map((v, idx) => {
+          const aov = v.orders > 0 ? v.total_spend / v.orders : 0;
+          return `
+            <tr>
+              <td class="mono" style="color: var(--text-muted);">${idx + 1}</td>
+              <td class="mono sku-code">${escapeHtml(v.CustomerID)}</td>
+              <td>${escapeHtml(v.Country)}</td>
+              <td class="num mono">${fmtInt(v.orders)}</td>
+              <td class="num mono">${fmtGBP(v.total_spend)}</td>
+              <td class="num mono">${fmtGBP(aov)}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      }
+
+      function updateAll() {
+        const slices = getFilteredSlices();
+        updateKPIs(slices);
+        renderMonthlyChart(slices);
+        renderRetentionChart(slices);
+        renderHeatmap();
+        renderGeoChart();
+        renderSkuChart();
+        renderSkuTable();
+        renderVipTable();
+      }
+
+      function syncSegmented(containerId, attr, value) {
+        document.querySelectorAll(`#${containerId} .seg-btn`).forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset[attr] === value);
+        });
+      }
+
+      // Event Listeners
+      document.getElementById('quarter-filters').addEventListener('click', (e) => {
+        const btn = e.target.closest('.seg-btn');
+        if (!btn) return;
+        state.quarter = btn.dataset.quarter;
+        syncSegmented('quarter-filters', 'quarter', state.quarter);
+        updateAll();
+      });
+
+      document.getElementById('market-filters').addEventListener('click', (e) => {
+        const btn = e.target.closest('.seg-btn');
+        if (!btn) return;
+        state.market = btn.dataset.market;
+        state.country = state.market === 'United Kingdom' ? 'United Kingdom' : 'All';
+        document.getElementById('country-select').value = state.country;
+        syncSegmented('market-filters', 'market', state.market);
+        updateAll();
+      });
+
+      document.getElementById('country-select').addEventListener('change', (e) => {
+        state.country = e.target.value;
+        if (state.country === 'All') {
+          state.market = 'All';
+        } else if (state.country === 'United Kingdom') {
+          state.market = 'United Kingdom';
+        } else {
+          state.market = 'International';
+        }
+        syncSegmented('market-filters', 'market', state.market);
+        updateAll();
+      });
+
+      document.getElementById('reset-filters').addEventListener('click', () => {
+        state.quarter = 'All';
+        state.market = 'All';
+        state.country = 'All';
+        state.skuSearch = '';
+        state.excludeNonMerch = false;
+        state.excludeGuestVip = false;
+        document.getElementById('country-select').value = 'All';
+        document.getElementById('sku-search').value = '';
+        document.getElementById('exclude-non-merch').checked = false;
+        document.getElementById('exclude-guest-vip').checked = false;
+        syncSegmented('quarter-filters', 'quarter', 'All');
+        syncSegmented('market-filters', 'market', 'All');
+        updateAll();
+      });
+
+      document.getElementById('heatmap-metric').addEventListener('click', (e) => {
+        const btn = e.target.closest('.seg-btn');
+        if (!btn) return;
+        state.heatmapMetric = btn.dataset.metric;
+        syncSegmented('heatmap-metric', 'metric', state.heatmapMetric);
+        renderHeatmap();
+      });
+
+      document.getElementById('geo-view').addEventListener('click', (e) => {
+        const btn = e.target.closest('.seg-btn');
+        if (!btn) return;
+        state.geoView = btn.dataset.geo;
+        syncSegmented('geo-view', 'geo', state.geoView);
+        renderGeoChart();
+      });
+
+      document.getElementById('sku-view').addEventListener('click', (e) => {
+        const btn = e.target.closest('.seg-btn');
+        if (!btn) return;
+        state.skuView = btn.dataset.skuview;
+        syncSegmented('sku-view', 'skuview', state.skuView);
+        renderSkuChart();
+      });
+
+      document.getElementById('exclude-non-merch').addEventListener('change', (e) => {
+        state.excludeNonMerch = e.target.checked;
+        renderSkuChart();
+        renderSkuTable();
+      });
+
+      document.getElementById('exclude-guest-vip').addEventListener('change', (e) => {
+        state.excludeGuestVip = e.target.checked;
+        renderVipTable();
+      });
+
+      document.getElementById('sku-search').addEventListener('input', (e) => {
+        state.skuSearch = e.target.value;
+        renderSkuTable();
+      });
+
+      document.querySelectorAll('thead th.sortable').forEach((th) => {
+        th.addEventListener('click', () => {
+          const key = th.dataset.sort;
+          if (state.skuSortKey === key) {
+            state.skuSortDir = state.skuSortDir === 'desc' ? 'asc' : 'desc';
+          } else {
+            state.skuSortKey = key;
+            state.skuSortDir = typeof DATA.top_skus_revenue[0][key] === 'string' ? 'asc' : 'desc';
+          }
+          renderSkuTable();
+        });
+      });
+
+      if (!window.Plotly) {
+        document.getElementById('plotly-offline-warning').style.display = 'block';
+      }
+
+      initCountryDropdown();
+      updateAll();
+    })();
+  </script>
+</body>
+</html>

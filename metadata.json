@@ -1,0 +1,6 @@
+{
+  "name": "RetailPulse BI — E-Commerce Sales & Audit Suite",
+  "description": "Interactive retail sales and customer retention dashboard with deliverable reconciliation audit across dashboard_data.json, executive_summary.pdf, and ecommerce_analysis.ipynb.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
